@@ -25,6 +25,7 @@
   },
   "files": [
     "src",
+    "dist",
     "tsconfig.json",
     "README.md",
     "LICENSE"
@@ -36,20 +37,22 @@
     ".": "./src/index.ts",
     "./tui": "./src/tui.tsx",
     "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "exit 0",
+    "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "fallow": "fallow",
     "test": "node test/parse.check.ts && node test/decode.check.ts && node test/ledger.check.ts && node test/dialog-layout.check.ts && node test/gui-budget.check.ts",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
+    "test:bundle": "node test/gui-bundle.check.ts",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run test:bundle && pnpm run fallow",
     "changeset": "changeset",
     "prepare": "lefthook install"
   },
