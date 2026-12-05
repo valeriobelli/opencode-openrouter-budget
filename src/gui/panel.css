@@ -1,0 +1,89 @@
+.orb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  overflow-y: auto;
+  padding: 12px;
+  color: var(--text-base);
+  font-size: 13px;
+}
+
+.orb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.orb-strong {
+  color: var(--text-strong);
+  font-weight: 500;
+}
+
+.orb-weak {
+  color: var(--text-weak);
+}
+
+.orb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-weak-base);
+}
+
+.orb-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-raised-base);
+}
+
+.orb-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--icon-success-base);
+}
+
+.orb-bar[data-tone='warning'] > span {
+  background: var(--icon-warning-base);
+}
+
+.orb-bar[data-tone='danger'] > span {
+  background: var(--icon-critical-base);
+}
+
+.orb-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.orb-entry-top {
+  display: flex;
+  gap: 8px;
+}
+
+.orb-model {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orb-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.orb-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-weak);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}

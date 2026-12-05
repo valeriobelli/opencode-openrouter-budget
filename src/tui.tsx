@@ -70,7 +70,7 @@ function keyBudgetLine(wallet: WalletSnapshot | null): string {
 
   const remaining = keyRemaining(wallet)
 
-  if (!remaining) {
+  if (remaining === null) {
     return ''
   }
 

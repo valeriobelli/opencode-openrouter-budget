@@ -25,6 +25,7 @@
   },
   "files": [
     "src",
+    "dist",
     "tsconfig.json",
     "README.md",
     "LICENSE"
@@ -36,20 +37,22 @@
     ".": "./src/index.ts",
     "./tui": "./src/tui.tsx",
     "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "exit 0",
+    "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "fallow": "fallow",
-    "test": "node test/parse.check.ts && node test/decode.check.ts && node test/ledger.check.ts && node test/dialog-layout.check.ts",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
+    "test": "node test/parse.check.ts && node test/decode.check.ts && node test/ledger.check.ts && node test/dialog-layout.check.ts && node test/gui-budget.check.ts",
+    "test:bundle": "node test/gui-bundle.check.ts",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run test:bundle && pnpm run fallow",
     "changeset": "changeset",
     "prepare": "lefthook install"
   },
@@ -59,8 +62,8 @@
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@commitlint/types": "21.2.3",
-    "@opencode/plugin": "^2.0.29",
-    "@opentui/solid": "^0.6.6",
+    "@opencode/plugin": "^2.4.4",
+    "@opentui/solid": "^0.8.4",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "24.19.2",
     "fallow": "3.34.1",
@@ -69,7 +72,9 @@
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
     "solid-js": "^1.9.12",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-solid": "^2.11.17"
   },
   "peerDependencies": {
     "@opencode/plugin": "^2.0.29",
