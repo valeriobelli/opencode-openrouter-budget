@@ -212,3 +212,48 @@ stop after the automated checks and report that.
   or the `./gui-experimental` export points to a missing file.
 - `summary` re-pulls on every `updated` event while the panel is open; fine at
   human request rates, revisit if sessions grow very large.
+
+## Amendment: rebase onto main with BYOK parity
+
+Date: 2026-12-05. Approved by the user ("Rebase + BYOK parity").
+
+The first implementation was cut from a stale local `main`. `origin/main`
+has since merged the wallet poll fix (#7), BYOK cost tracking (#9), a TUI
+dialog rewrite with `src/format.ts` and `src/dialog-layout.ts` (#11), the
+summary error toast (#12) and `actions.lock` CI (#10). The work is rebuilt on
+`origin/main` with these changes to the sections above.
+
+### Shared helpers
+
+- The TUI is not refactored. Upstream already shares `money`, `balance`,
+  `count` and `clock` (`src/format.ts`) and `keyRemaining`
+  (`src/dialog-layout.ts`). The GUI reuses them.
+- GUI-only pure helpers live in `src/gui/budget.ts`, tested by
+  `test/gui-budget.check.ts`. Strings that also appear in the TUI
+  (`Session total …`, `OpenRouter $x + BYOK $y (N unknown)`, `… key left
+  (reset)`, `Global: … left`) are formatted exactly as the TUI does.
+- The TUI keeps one change: `keyBudgetLine` shows an exhausted key as
+  `$0.00 key left` (`remaining === null` instead of `!remaining`).
+
+### BYOK in the pill
+
+- Label: `$<OpenRouter + BYOK> · N req`, the TUI's session total.
+- Tone: from the budget that blocks first, the smaller remaining share of
+  the key limit and of `effectiveBudget` (`remainingUSD / limitUSD`). Same
+  thresholds: below 20% warning, below 5% danger, neutral when neither
+  budget has a positive limit.
+- Rows, in order: Last (detail: `total $x`, or `$x + BYOK unknown` when the
+  BYOK part is unknown); Spend (`OpenRouter $x + BYOK $y`, detail
+  `N unknown` with warning tone when unknown requests exist); Key (tone from
+  the key share); Budget (`effectiveBudget` left, detail its scope, tone from
+  its share; only when present); Global; Refresh wallet; Open details….
+
+### BYOK in the panel
+
+- Header: `Session total $x · N req`; under it, muted, the split line.
+- Budget section: key line, effective budget line
+  (`Effective budget (<scope>): $x left`) when present, progress bar on the
+  tightest budget with its tone, global line, wallet detail lines.
+- Requests: cost shows OpenRouter + BYOK, suffixed `?` when the BYOK part is
+  unknown; the token line adds `· BYOK $y` when the BYOK part is non-zero,
+  or `· BYOK unknown` when unknown.
