@@ -86,6 +86,24 @@ Time   Model                     Role            Cost
 The request list scrolls with ↑↓, PgUp/PgDn, Home/End or the mouse wheel. Press
 `r` to refresh the wallet and `Esc` to close.
 
+**OpenCode Desktop** — the same data in the desktop app (experimental GUI
+plugin API, so it may need updates as OpenCode changes):
+
+- A pill above the composer shows the session total, OpenRouter and BYOK
+  together (`$0.1832 · 3 req`), while the session uses an OpenRouter model.
+  Its icon follows the budget that blocks first — the key limit or the
+  effective budget: amber below 20% left, red below 5%. Click it for the last
+  routed model, the OpenRouter + BYOK split, the key budget, the effective
+  budget, account credits, a wallet refresh, and a link to the details.
+- An **OpenRouter** side tab lists every captured request with tokens and
+  cost (OpenRouter + BYOK, `?` when the BYOK part is unknown), the key and
+  effective budgets with a progress bar on the tighter one, and the wallet
+  details. Open it from the pill, the side region's **+** menu, the command
+  palette, or `/openrouter-budget`.
+
+Desktop reads plugins only from `opencode.json(c)`, as in the install
+section below.
+
 ## Install
 
 Add the package to the `plugins` array in your `opencode.json(c)` — OpenCode
@@ -131,6 +149,10 @@ You can also pin a version:
   schemas, exposed through Standard Schema v1.
 - The TUI plugin subscribes over the plugin RPC channel and renders the
   sidebar block and the `/openrouter-budget` dialog.
+- The desktop GUI part (`./gui-experimental`) is a prebuilt bundle
+  (`pnpm build`, Vite with OpenCode's `gui()` preset) that subscribes over
+  the same RPC channel and renders the composer pill and the OpenRouter side
+  tab.
 
 ## Privacy
 
@@ -170,6 +192,12 @@ package:
 Local-directory loading resolves `server.ts`, `tui.ts`, and `rpc.ts` at the
 package root, so keep those shims in sync with `src/`. OpenCode reloads
 plugin files on save.
+
+The desktop GUI is a prebuilt bundle: `./gui-experimental` resolves through
+the `exports` map in `package.json` to `dist/gui-experimental.cjs`, which is
+not committed. Run `pnpm build` once before OpenCode Desktop can load the GUI
+from a checkout, or `pnpm build --watch` while developing; OpenCode Desktop
+reloads the GUI on every rebuild.
 
 ## License
 
