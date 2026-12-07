@@ -95,14 +95,17 @@ plugin API, so it may need updates as OpenCode changes):
   effective budget: amber below 20% left, red below 5%. Click it for the last
   routed model, the OpenRouter + BYOK split, the key budget, the effective
   budget, account credits, a wallet refresh, and a link to the details.
-- An **OpenRouter** side tab lists every captured request with tokens and
+- An **OpenRouter** side tab lists the session's requests, newest first and
+  up to the last 200 (the heading says "N of M shown" past that), with tokens and
   cost (OpenRouter + BYOK, `?` when the BYOK part is unknown), the key and
   effective budgets with a progress bar on the tighter one, and the wallet
   details. Open it from the pill, the side region's **+** menu, the command
   palette, or `/openrouter-budget`.
 
-Desktop reads plugins only from `opencode.json(c)`, as in the install
-section below.
+It needs OpenCode Desktop 2.4.4 or later, and covers sessions on the app's
+own server. Desktop loads GUI plugins from its own background server, so add
+the plugin to the **global** `opencode.json(c)` (see the install section
+below); a project-level config does not load the desktop integration.
 
 ## Install
 
@@ -177,7 +180,7 @@ machine; the plugin collects no telemetry and reports nothing anywhere else.
 
 ```sh
 pnpm install
-pnpm run check   # format:check + lint + typecheck + test
+pnpm run check   # format:check + lint + typecheck + test + build + bundle check + fallow
 ```
 
 To hack on it live, point OpenCode at a local checkout instead of the

@@ -1,7 +1,7 @@
 # Desktop GUI integration — design
 
 Date: 2026-12-05
-Status: approved in brainstorming, pending spec review
+Status: implemented in PR #14; see the amendments at the end
 
 ## Goal
 
@@ -257,3 +257,30 @@ summary error toast (#12) and `actions.lock` CI (#10). The work is rebuilt on
 - Requests: cost shows OpenRouter + BYOK, suffixed `?` when the BYOK part is
   unknown; the token line adds `· BYOK $y` when the BYOK part is non-zero,
   or `· BYOK unknown` when unknown.
+
+## Amendment: PR review fixes
+
+These override the sections above where they disagree.
+
+- Versions: the devDependency is `@opencode/plugin@^2.4.4` (the user's
+  choice; 2.4.4 already has `./gui`). The peer range stays `^2.0.29`: older
+  hosts never load `./gui-experimental`. The README states the Desktop minimum.
+- Pragma: GUI `.ts`/`.tsx` files use the block form
+  `/** @jsxImportSource solid-js */`.
+- Wallet: "Fetched: HH:MM:SS" is the last wallet detail line, not a footer.
+  A wallet refresh replaces the stored snapshot, so a cleared `reason` does
+  not linger. When OpenRouter fails, the server itself replaces its wallet
+  with one that carries `reason`, as the TUI sees it; "last snapshot kept"
+  applies only to a failed RPC.
+- Requests: the server sends the newest 200 entries. When the session has
+  more, the heading reads "Requests (N of M shown, newest first)". Unknown
+  token counts show as `—`, as in the TUI dialog. A failed refetch keeps the
+  last result and shows an inline "Could not update the requests" with Retry.
+- Servers: the store talks to the app's own server (`ctx.client`). For a
+  session on another server (`session.server.builtin === false`) the pill is
+  hidden and the panel says the budget covers the app's own server only.
+- Store: every call keeps the client it started with and writes state only
+  while that client is current; the panel passes its abort signal to
+  `summary`, and an aborted call never marks the server unavailable.
+  `shouldHydrate` lets a summary replace stored totals only when the server
+  has strictly more requests.
