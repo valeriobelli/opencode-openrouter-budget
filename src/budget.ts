@@ -65,6 +65,9 @@ export function byokCountedNote(value: boolean | undefined): string {
   return `BYOK counted: ${answer}`
 }
 
+export const hasText = (value: string | null | undefined): value is string =>
+  typeof value === 'string' && value.length > 0
+
 const WARNING_SHARE = 0.2
 const DANGER_SHARE = 0.05
 
@@ -123,7 +126,7 @@ export function keyBudgetLine(wallet: WalletSnapshot | null): string {
     return ''
   }
 
-  const reset = wallet?.keyLimitReset ? ` (${wallet.keyLimitReset})` : ''
+  const reset = hasText(wallet?.keyLimitReset) ? ` (${wallet.keyLimitReset})` : ''
 
   return `${balance(remaining)} key left${reset}`
 }
@@ -147,7 +150,7 @@ export function effectiveBudgetLine(wallet: WalletSnapshot | null): string | nul
     return null
   }
 
-  const scope = budget.scope ? ` (${budget.scope})` : ''
+  const scope = hasText(budget.scope) ? ` (${budget.scope})` : ''
 
   return `Effective budget${scope}: ${budget.amount}`
 }
@@ -162,12 +165,12 @@ export function globalLeft(wallet: WalletSnapshot | null): string | null {
 export function globalBudgetLine(wallet: WalletSnapshot | null): string | null {
   const global = globalLeft(wallet)
 
-  return global ? `Global: ${global}` : null
+  return global !== null ? `Global: ${global}` : null
 }
 
 function keyUsageDetail(wallet: WalletSnapshot): string {
   return [
-    ...(wallet.label ? [`Key: ${wallet.label}`] : []),
+    ...(hasText(wallet.label) ? [`Key: ${wallet.label}`] : []),
     ...(isKnown(wallet.keyUsage) ? [`lifetime usage ${balance(wallet.keyUsage)}`] : []),
   ].join(' · ')
 }
@@ -184,7 +187,7 @@ function creditsDetail(wallet: WalletSnapshot): string | null {
 }
 
 const detailLine = (line: string | null | undefined, prefix = ''): string[] =>
-  line ? [`${prefix}${line}`] : []
+  hasText(line) ? [`${prefix}${line}`] : []
 
 const UNREADABLE_CREDITS = 'Credits: not readable with this key (management key required)'
 
@@ -196,7 +199,7 @@ export function walletDetailLines(wallet: WalletSnapshot | null): string[] {
   return [
     ...detailLine(keyUsageDetail(wallet)),
     ...detailLine(creditsDetail(wallet)),
-    ...detailLine(wallet.creditsUnavailable ? UNREADABLE_CREDITS : null),
+    ...detailLine(wallet.creditsUnavailable === true ? UNREADABLE_CREDITS : null),
     ...detailLine(wallet.reason, 'Note: '),
     `Fetched: ${clock(wallet.at)}`,
   ]

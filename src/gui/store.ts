@@ -1,7 +1,7 @@
 import { createKeyed } from '@opencode/plugin/gui'
 import { createSignal, onCleanup } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { shouldHydrate, totalsFromSummary, type SessionTotals } from '../budget.ts'
+import { hasText, shouldHydrate, totalsFromSummary, type SessionTotals } from '../budget.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from '../rpc.ts'
 import type { GuiContext } from './definition.ts'
 
@@ -27,6 +27,8 @@ export interface BudgetStore {
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const contractOf = (client: Client) => client.rpc(CostContract)
+
 // Call it in setup: createKeyed needs the plugin's owner.
 export function createBudgetStore(ctx: GuiContext): BudgetStore {
   const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
@@ -39,7 +41,6 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
   const isCurrent = (client: Client) => client === ctx.client
   const isLatestWallet = (client: Client, version: number) =>
     isCurrent(client) && version === walletVersion
-  const contractOf = (client: Client) => client.rpc(CostContract)
 
   const loadWallet = async (client: Client): Promise<void> => {
     const version = ++walletVersion
@@ -57,7 +58,7 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
 
   // An aborted call was superseded: it says nothing about the server.
   const markUnavailable = (client: Client, signal?: AbortSignal) => {
-    if (isCurrent(client) && !signal?.aborted) {
+    if (isCurrent(client) && signal?.aborted !== true) {
       setState('unavailable', true)
     }
   }
@@ -189,7 +190,7 @@ export async function refreshWithToast(ctx: GuiContext, store: BudgetStore): Pro
     return
   }
 
-  if (wallet.reason) {
+  if (hasText(wallet.reason)) {
     showRefreshFailed(ctx, wallet.reason)
   } else {
     ctx.toast.show({ variant: 'success', title: ctx.t('wallet.refreshed') })

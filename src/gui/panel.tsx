@@ -181,7 +181,7 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
       <Show
         when={summary.latest}
         fallback={
-          summary.error ? (
+          summary.error !== undefined ? (
             <Unavailable deps={props.deps} onRetry={bump} />
           ) : (
             <ui.Loader size="large" />

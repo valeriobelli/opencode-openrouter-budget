@@ -31,8 +31,12 @@ interface TokenCounts {
 }
 
 function tokenCounts(usageRecord: Record<string, unknown>): TokenCounts {
-  const promptDetails = (usageRecord.prompt_tokens_details ?? {}) as Record<string, unknown>
-  const completionDetails = (usageRecord.completion_tokens_details ?? {}) as Record<string, unknown>
+  const promptDetails = isRecord(usageRecord.prompt_tokens_details)
+    ? usageRecord.prompt_tokens_details
+    : {}
+  const completionDetails = isRecord(usageRecord.completion_tokens_details)
+    ? usageRecord.completion_tokens_details
+    : {}
 
   return {
     prompt: numberOr(usageRecord.prompt_tokens),
@@ -109,14 +113,12 @@ function usageChunk(line: string): CapturedUsage | null {
   return extractText(payload)
 }
 
-/** Parse an SSE transcript ("data: {...}" lines); return the last chunk carrying usage. */
 export function parseSSE(text: string): CapturedUsage | null {
   return text
     .split('\n')
     .reduce((acc, rawLine) => usageChunk(rawLine.trimEnd()) ?? acc, null as CapturedUsage | null)
 }
 
-/** Parse a completed response body: SSE stream transcript or plain JSON. */
 export function parseResponseText(text: string, contentType: string): CapturedUsage | null {
   if (contentType.includes('text/event-stream')) {
     return parseSSE(text)

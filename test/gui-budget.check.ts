@@ -139,7 +139,7 @@ assert.deepEqual(fullDetail.slice(0, -1), [
   'Credits: $392.08 remaining ($617.92 used of $1010.00)',
   'Note: stale',
 ])
-assert.ok(fullDetail.at(-1)?.startsWith('Fetched: '), 'last line is the fetch time')
+assert.ok(fullDetail.at(-1)?.startsWith('Fetched: ') === true, 'last line is the fetch time')
 
 assert.ok(
   walletDetailLines(wallet({ creditsUnavailable: true })).includes(

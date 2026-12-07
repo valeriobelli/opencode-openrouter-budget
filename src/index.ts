@@ -10,6 +10,7 @@ import { parseResponseText } from './parse.ts'
 import {
   CostContract,
   SessionLedgerSchema,
+  WalletSchema,
   type CostEntry,
   type SessionLedger,
   type UpdatedEvent,
@@ -154,17 +155,22 @@ function validCredentialKey(credential: unknown): string | null {
   return Result.isFailure(decodedCredential) ? null : decodedCredential.success.key
 }
 
+async function activeConnectionKey(integration: Integration): Promise<string | null> {
+  const connection = await integration.connection.active(OPENROUTER_INTEGRATION)
+
+  if (connection === undefined || connection === null) {
+    return null
+  }
+
+  return validCredentialKey(await integration.connection.resolve(connection))
+}
+
 async function credentialKey(integration: Integration): Promise<string | null> {
   try {
-    const connection = await integration.connection.active(OPENROUTER_INTEGRATION)
+    const key = await activeConnectionKey(integration)
 
-    if (connection) {
-      const credential = await integration.connection.resolve(connection)
-      const key = validCredentialKey(credential)
-
-      if (key !== null) {
-        return key
-      }
+    if (key !== null) {
+      return key
     }
   } catch (error) {
     warn(`credential resolve failed: ${String(error)}`)
@@ -186,16 +192,14 @@ async function fetchJSON(url: string, key: string): Promise<unknown> {
   return response.json()
 }
 
-function applyLegacyKeyInfo(wallet: Wallet, key: string): Promise<void> {
-  return fetchJSON(LEGACY_KEY_URL, key).then((value) => {
-    const auth = decodeLegacyAuthKey(value)
+async function applyLegacyKeyInfo(wallet: Wallet, key: string): Promise<void> {
+  const auth = decodeLegacyAuthKey(await fetchJSON(LEGACY_KEY_URL, key))
 
-    if (auth?.data) {
-      wallet.label = auth.data.label
-      wallet.keyUsage = auth.data.usage
-      wallet.keyLimit = auth.data.limit ?? null
-    }
-  })
+  if (auth?.data) {
+    wallet.label = auth.data.label
+    wallet.keyUsage = auth.data.usage
+    wallet.keyLimit = auth.data.limit ?? null
+  }
 }
 
 interface KeyInfoData {
@@ -319,14 +323,13 @@ async function pollWallet(deps: ServerDeps, force = false): Promise<Wallet | nul
   const now = Date.now()
   const fresh = freshCache(force, now)
 
-  // null means missing, stale, or a forced refresh, so only return a cached wallet.
   if (fresh) {
     return fresh
   }
 
   const key = await deps.credential()
 
-  if (!key) {
+  if (key === null) {
     walletCache = {
       at: now,
       reason:
@@ -516,14 +519,36 @@ function onResponse(deps: ServerDeps, event: HttpResponseEvent): void {
   void consume(deps, event.sessionID, event.kind, split.clone, split.contentType)
 }
 
+function decodeWallet(loaded: unknown): Wallet | null {
+  const decoded = Schema.decodeUnknownResult(WalletSchema)(loaded)
+
+  if (Result.isFailure(decoded)) {
+    return null
+  }
+
+  const { effectiveBudget, ...rest } = decoded.success
+
+  return {
+    ...rest,
+    effectiveBudget: effectiveBudget ? { ...effectiveBudget } : effectiveBudget,
+  }
+}
+
+async function loadWallet(storage: Storage): Promise<Wallet | null> {
+  try {
+    return decodeWallet(await storage.get('wallet'))
+  } catch {
+    return null
+  }
+}
+
 export default Plugin.define({
   id: 'openrouter-budget',
   async setup(ctx) {
     let deps: ServerDeps
 
     const registration = await ctx.rpc.register(CostContract, {
-      summary: async (input) =>
-        summaryFor(deps, (input as { sessionID?: string })?.sessionID ?? ''),
+      summary: async (input) => summaryFor(deps, input.sessionID ?? ''),
       wallet: async () => ({ wallet: walletCache }),
       refresh: async () => ({ wallet: await pollWallet(deps, true) }),
     })
@@ -537,11 +562,7 @@ export default Plugin.define({
       },
     }
 
-    try {
-      walletCache = (await ctx.storage.get('wallet')) as Wallet | null
-    } catch {
-      // Start fresh.
-    }
+    walletCache = await loadWallet(ctx.storage)
 
     void pollWallet(deps, true).catch(() => undefined)
 

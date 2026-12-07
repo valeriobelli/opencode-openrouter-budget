@@ -27,8 +27,8 @@ type Mutate = (mutation: (draft: StoreState) => void) => void
 // hydration paths, without threading SDK generics through module helpers.
 interface BudgetRpc {
   summary(input: { sessionID: string }): Promise<SummaryResult>
-  wallet(input: {}): Promise<{ wallet: WalletSnapshot | null }>
-  refresh(input: {}): Promise<{ wallet: WalletSnapshot | null }>
+  wallet(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
+  refresh(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
 }
 
 function lastRequestLine(session: SessionTotals): string | null {
@@ -38,7 +38,9 @@ function lastRequestLine(session: SessionTotals): string | null {
 
   const detail = lastCostDetail(session.lastCost, session.lastByokCost)
 
-  return detail ? `Last: ${session.lastModel} · ${detail}` : `Last: ${session.lastModel}`
+  return detail !== undefined
+    ? `Last: ${session.lastModel} · ${detail}`
+    : `Last: ${session.lastModel}`
 }
 
 function applySpendUpdate(mutate: Mutate, data: UpdatedEvent): void {
@@ -61,15 +63,14 @@ function applyWallet(mutate: Mutate, wallet: WalletSnapshot | null): void {
   })
 }
 
-function fetchWallet(rpc: BudgetRpc, mutate: Mutate): Promise<void> {
-  return rpc
-    .wallet({})
-    .then((result) => {
-      applyWallet(mutate, result.wallet)
-    })
-    .catch(() => {
-      // Server plugin may not be loaded (e.g. remote server). Sidebar stays quiet.
-    })
+async function fetchWallet(rpc: BudgetRpc, mutate: Mutate): Promise<void> {
+  try {
+    const result = await rpc.wallet({})
+
+    applyWallet(mutate, result.wallet)
+  } catch {
+    // Server plugin may not be loaded (e.g. remote server). Sidebar stays quiet.
+  }
 }
 
 function createWalletSubscriber(rpc: BudgetRpc, mutate: Mutate): () => Promise<void> {
@@ -93,31 +94,34 @@ function createHydrator(
   const hydrated = new Set<string>()
   const hydrating = new Set<string>()
 
+  const loadSession = async (sessionID: string): Promise<void> => {
+    try {
+      const summary = await rpc.summary({ sessionID })
+
+      if (!summary.entries.length) {
+        return
+      }
+
+      const session = totalsFromSummary(summary)
+
+      mutate((draft) => {
+        draft.sessions[sessionID] = session
+      })
+    } catch {
+      // Keep waiting for live events or the next open.
+    } finally {
+      hydrated.add(sessionID)
+      hydrating.delete(sessionID)
+    }
+  }
+
   return (sessionID) => {
     if (!sessionID || hydrated.has(sessionID) || hydrating.has(sessionID)) {
       return
     }
 
     hydrating.add(sessionID)
-
-    void rpc
-      .summary({ sessionID })
-      .then((summary) => {
-        if (!summary.entries.length) {
-          return
-        }
-
-        const session = totalsFromSummary(summary)
-
-        mutate((draft) => {
-          draft.sessions[sessionID] = session
-        })
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        hydrated.add(sessionID)
-        hydrating.delete(sessionID)
-      })
+    void loadSession(sessionID)
   }
 }
 
@@ -200,7 +204,7 @@ function SidebarBlock(props: {
       <SessionLine session={props.session} fg={fg} />
       {props.session ? <SessionDetails session={props.session} fg={fg} /> : null}
       {keyLine ? <text fg={fg}>{keyLine}</text> : null}
-      {globalLine ? <text fg={fg}>{globalLine}</text> : null}
+      {globalLine !== null ? <text fg={fg}>{globalLine}</text> : null}
     </box>
   )
 }
@@ -225,7 +229,7 @@ function SessionDetails(props: { session: SessionTotals; fg: string }) {
 function LastLine(props: { session: SessionTotals; fg: string }) {
   const line = lastRequestLine(props.session)
 
-  return line ? <text fg={props.fg}>{line}</text> : null
+  return line !== null ? <text fg={props.fg}>{line}</text> : null
 }
 
 // OpenCode's own dialogs keep 3 columns of padding on each side.
@@ -353,8 +357,8 @@ export default Plugin.define({
   setup(context) {
     const rpc = context.client.rpc(CostContract)
 
-    const [state, mutate] = context.storage.memory('openrouter-budget', {
-      initial: { sessions: {}, wallet: null } as StoreState,
+    const [state, mutate] = context.storage.memory<StoreState>('openrouter-budget', {
+      initial: { sessions: {}, wallet: null },
     })
 
     const hydrate = createHydrator(rpc, mutate)

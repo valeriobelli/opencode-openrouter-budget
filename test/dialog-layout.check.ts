@@ -167,8 +167,14 @@ assert.ok(olderRules.every((line) => line.length === 53))
 const compactUnknown = narrow.requests.at(-1)
 const wideUnknown = wide.requests.at(-1)
 
-assert.ok(compactUnknown?.some((cell) => cell.text.includes('$0.0164?') && cell.tone === 'warning'))
-assert.ok(wideUnknown?.some((cell) => cell.text.trim() === 'unknown' && cell.tone === 'warning'))
+assert.ok(
+  compactUnknown?.some((cell) => cell.text.includes('$0.0164?') && cell.tone === 'warning') ===
+    true,
+)
+
+assert.ok(
+  wideUnknown?.some((cell) => cell.text.trim() === 'unknown' && cell.tone === 'warning') === true,
+)
 assert.ok(narrow.footer.map(text).some((line) => line.includes('? = BYOK cost unknown')))
 assert.ok(!wide.footer.map(text).some((line) => line.includes('? = BYOK cost unknown')))
 

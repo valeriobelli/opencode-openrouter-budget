@@ -71,6 +71,8 @@ interface ToastCall {
 function createHarness(initial: ReturnType<typeof fakeClient>) {
   const [client, setClient] = createSignal(initial.client)
   const toasts: ToastCall[] = []
+  // Partial GuiContext stub for store tests.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const ctx = {
     get client() {
       return client()

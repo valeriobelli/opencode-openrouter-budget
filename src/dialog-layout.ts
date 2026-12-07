@@ -169,8 +169,11 @@ function spendRows(session: SummaryResult['session']): Row[] {
   ]
 }
 
+const hasText = (value: string | null | undefined): value is string =>
+  typeof value === 'string' && value.length > 0
+
 const withSuffix = (label: string, suffix: string | null | undefined) =>
-  suffix ? `${label} (${suffix})` : label
+  hasText(suffix) ? `${label} (${suffix})` : label
 
 function keyLimitRow(wallet: WalletSnapshot): Row[] {
   const remaining = keyRemaining(wallet)
@@ -218,7 +221,7 @@ function creditsRow(wallet: WalletSnapshot): Row[] {
     ]
   }
 
-  if (wallet.creditsUnavailable) {
+  if (wallet.creditsUnavailable === true) {
     return [
       {
         label: 'Account credits',
@@ -232,7 +235,7 @@ function creditsRow(wallet: WalletSnapshot): Row[] {
 
 function keyRow(wallet: WalletSnapshot): Row[] {
   const parts = [
-    ...(wallet.label ? [cell(wallet.label)] : []),
+    ...(hasText(wallet.label) ? [cell(wallet.label)] : []),
     ...(typeof wallet.keyUsage === 'number' ? [cell(`${balance(wallet.keyUsage)} used`)] : []),
   ]
 
@@ -249,7 +252,7 @@ function limitRows(wallet: WalletSnapshot | null): Row[] {
     ...effectiveBudgetRow(wallet),
     ...creditsRow(wallet),
     ...keyRow(wallet),
-    ...(wallet.reason
+    ...(hasText(wallet.reason)
       ? [{ label: 'Note', parts: [cell(wallet.reason, 'warning')], prose: true }]
       : []),
   ]
@@ -290,7 +293,7 @@ function summaryLines(summary: SummaryResult, width: number): Line[] {
   const limits = limitRows(summary.wallet)
   const left = section('Spend', spend, labelWidth(spend), Number.POSITIVE_INFINITY)
   const room = width - Math.max(...left.map(widthOf)) - SECTION_GAP.length
-  const rigid = limits.filter((row) => !row.prose)
+  const rigid = limits.filter((row) => row.prose !== true)
   const rigidWidth = Math.max(
     ...section('Limits', rigid, labelWidth(limits), Number.POSITIVE_INFINITY).map(widthOf),
   )
@@ -351,13 +354,13 @@ const tokensCell = (value: number | null) =>
 
 function column(
   title: string,
-  align: Column['align'],
+  side: Column['align'],
   entries: readonly Entry[],
   build: Column['cell'],
 ): Column {
   const width = Math.max(title.length, ...entries.map((entry) => build(entry).text.length))
 
-  return { title, align, width, cell: build }
+  return { title, align: side, width, cell: build }
 }
 
 function roleColumn(entries: readonly Entry[]): Column[] {
