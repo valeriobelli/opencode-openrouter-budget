@@ -280,7 +280,22 @@ These override the sections above where they disagree.
   session on another server (`session.server.builtin === false`) the pill is
   hidden and the panel says the budget covers the app's own server only.
 - Store: every call keeps the client it started with and writes state only
-  while that client is current; the panel passes its abort signal to
-  `summary`, and an aborted call never marks the server unavailable.
-  `shouldHydrate` lets a summary replace stored totals only when the server
-  has strictly more requests.
+  while that client is current; out-of-order wallet replies are dropped by
+  a sequence counter; the panel passes its abort signal to `summary`, and an
+  aborted call never marks the server unavailable. `shouldHydrate` lets a
+  summary replace stored totals only when the server has strictly more
+  requests. The store exposes `clientGeneration()` so an open panel
+  re-fetches automatically after a server restart.
+- Shared helpers: the pure budget and formatting helpers live in
+  `src/budget.ts`, shared by `src/tui.tsx`, `src/dialog-layout.ts` and the
+  GUI (`ACTIVITY_URL`, `keyRemaining`, `byokCountedNote`, `keyBudgetLine`,
+  `globalBudgetLine`, `sessionLine`, `splitLine`, `lastCostDetail`,
+  `totalsFromSummary`).
+- Pill and panel parity: the pill icon follows `budgetTone(wallet)` even
+  before the first request (`waiting…`), so a low or exhausted budget warns
+  up front. The panel's key and effective-budget lines append muted
+  `· BYOK counted: yes/no/unknown`, matching the TUI dialog.
+- Tests: `test/gui-store.check.ts` exercises `createBudgetStore` and
+  `refreshWithToast` under Solid's browser runtime; `test/gui-bundle.check.ts`
+  binds `@opencode/plugin/gui` to `@opencode/plugin/gui/main` with no inert
+  fallback, so window-only calls at module scope fail in CI.
