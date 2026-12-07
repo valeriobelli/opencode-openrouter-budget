@@ -10,7 +10,7 @@ import { createSignal, For, onCleanup, Show } from 'solid-js'
 import { clock, count } from '../format.ts'
 import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
 import {
-  budgetShare,
+  tightestBudgetShare,
   budgetTone,
   effectiveBudgetLine,
   entryByok,
@@ -38,7 +38,7 @@ interface ViewDeps {
 const ACTIVITY_URL = 'https://openrouter.ai/activity'
 
 function BudgetSection(props: { wallet: WalletSnapshot | null }) {
-  const share = () => budgetShare(props.wallet)
+  const share = () => tightestBudgetShare(props.wallet)
 
   return (
     <section class="orb-section">

@@ -4,7 +4,6 @@
   // <root>/server and <root>/tui with extension inference, so the root shims
   // are real runtime entry points even though package.json never mentions
   // them. Declaring them as entries keeps dead-code analysis honest.
-  // src/gui.tsx is the desktop GUI entry: Vite bundles it into
-  // dist/gui-experimental.cjs, which is what package.json exports.
+  // package.json exports the built GUI bundle, so its source entry is declared here.
   "entry": ["server.ts", "tui.ts", "src/gui.tsx", "vite.config.ts"],
 }

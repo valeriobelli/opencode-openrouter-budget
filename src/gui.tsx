@@ -6,8 +6,6 @@ import { addPill } from './gui/pill.ts'
 import { createBudgetStore } from './gui/store.ts'
 import { bindUi } from './gui/ui.ts'
 
-// ./gui-experimental entry for OpenCode Desktop. Built by `pnpm build` into
-// dist/gui-experimental.cjs (see vite.config.ts). Window-only: no main process.
 export default Plugin.define({
   ...definition,
   setup(ctx) {

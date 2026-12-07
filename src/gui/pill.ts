@@ -42,7 +42,6 @@ function lastRow(totals: SessionTotals | undefined): ComposerPillRow[] {
   ]
 }
 
-// OpenRouter + BYOK split; requests whose BYOK cost is unknown are flagged.
 function spendRow(totals: SessionTotals | undefined): ComposerPillRow[] {
   if (!totals) {
     return []
@@ -127,7 +126,7 @@ function pillView(deps: PillDeps, input: ComposerPillProps): ComposerPillView | 
   const totals = store.session(input.session.id)
   const wallet = store.wallet()
 
-  // Server part missing and nothing known yet: stay quiet, like the TUI.
+  // Like the TUI: without the server part there is nothing to show yet.
   if (!totals && store.unavailable()) {
     return undefined
   }
@@ -151,7 +150,6 @@ function pillView(deps: PillDeps, input: ComposerPillProps): ComposerPillView | 
 export function addPill(deps: PillDeps): void {
   deps.ctx.add(ComposerPill, {
     id: 'spend',
-    // Reactive: switching the composer's model shows or hides the pill.
     show: (input) =>
       input.screen.composer.model()?.providerID === 'openrouter'
         ? pillView(deps, input)

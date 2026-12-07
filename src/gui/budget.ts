@@ -2,15 +2,13 @@ import { keyRemaining } from '../dialog-layout.ts'
 import { balance, clock, money } from '../format.ts'
 import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
 
-// Pure budget and label helpers for the desktop GUI. No UI imports:
-// test/gui-budget.check.ts runs them in Node. Strings that the TUI also shows
-// are formatted exactly as src/tui.tsx does.
+// Strings the TUI also shows must stay identical to src/tui.tsx.
 
 export type BudgetTone = 'warning' | 'danger'
 
 type Entry = SummaryResult['entries'][number]
 
-// totalUSD is what OpenRouter charged; byokUSD is what the provider charged on the user's own key.
+// totalUSD is what OpenRouter charged; byokUSD is what the upstream provider charged on the user's own key.
 export interface SessionTotals {
   readonly totalUSD: number
   readonly byokUSD: number
@@ -31,7 +29,6 @@ function lastFields(last: Entry | undefined) {
   return { lastModel: last.model, lastCost: last.cost, lastByokCost: last.byokCost ?? null }
 }
 
-/** Session totals from a server summary: totals from the ledger, the rest from the last entry. */
 export function totalsFromSummary(summary: SummaryResult): SessionTotals {
   const { session } = summary
 
@@ -51,23 +48,21 @@ const DANGER_SHARE = 0.05
 
 const clampShare = (remaining: number, limit: number) => Math.min(1, Math.max(0, remaining / limit))
 
-// Share still available, 0..1; null without a positive limit or a known remaining amount.
-function share(remaining: number | null | undefined, limit: number | null | undefined) {
+function remainingShare(remaining: number | null | undefined, limit: number | null | undefined) {
   return isKnown(remaining) && isKnown(limit) && limit > 0 ? clampShare(remaining, limit) : null
 }
 
 export function keyShare(wallet: WalletSnapshot | null): number | null {
-  return wallet ? share(keyRemaining(wallet), wallet.keyLimit) : null
+  return wallet ? remainingShare(keyRemaining(wallet), wallet.keyLimit) : null
 }
 
 export function effectiveShare(wallet: WalletSnapshot | null): number | null {
   const budget = wallet?.effectiveBudget
 
-  return share(budget?.remainingUSD, budget?.limitUSD)
+  return remainingShare(budget?.remainingUSD, budget?.limitUSD)
 }
 
-/** The budget that blocks first: the smaller share of the key limit and the effective budget. */
-export function budgetShare(wallet: WalletSnapshot | null): number | null {
+export function tightestBudgetShare(wallet: WalletSnapshot | null): number | null {
   const shares = [keyShare(wallet), effectiveShare(wallet)].filter(isKnown)
 
   return shares.length ? Math.min(...shares) : null
@@ -83,7 +78,7 @@ export function toneFor(value: number | null): BudgetTone | undefined {
 
 export const keyTone = (wallet: WalletSnapshot | null) => toneFor(keyShare(wallet))
 export const effectiveTone = (wallet: WalletSnapshot | null) => toneFor(effectiveShare(wallet))
-export const budgetTone = (wallet: WalletSnapshot | null) => toneFor(budgetShare(wallet))
+export const budgetTone = (wallet: WalletSnapshot | null) => toneFor(tightestBudgetShare(wallet))
 
 const remainingOf = (wallet: WalletSnapshot | null) => (wallet ? keyRemaining(wallet) : null)
 
@@ -136,8 +131,7 @@ export function effectiveBudgetLine(wallet: WalletSnapshot | null): string | nul
   return `Effective budget${scope}: ${budget.amount}`
 }
 
-// Global account credits: only when the key can read them (e.g. the workspace
-// admin). Member keys get no data here.
+// Only keys that can read account credits (e.g. the workspace admin) get them.
 export function globalLeft(wallet: WalletSnapshot | null): string | null {
   const credits = wallet?.creditsRemaining
 
@@ -215,7 +209,6 @@ export function lastCostDetail(
   return isKnown(byokCost) ? `total ${money(cost + byokCost)}` : `${money(cost)} + BYOK unknown`
 }
 
-/** OpenRouter + BYOK, suffixed `?` when the BYOK part is unknown. */
 export function entryCost(entry: Entry): string {
   if (!isKnown(entry.cost)) {
     return '—'

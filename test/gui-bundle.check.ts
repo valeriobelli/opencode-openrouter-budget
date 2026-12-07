@@ -3,12 +3,9 @@ import { readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { compileFunction } from 'node:vm'
 
-// Smoke check for the built ./gui-experimental bundle (run after `pnpm build`).
-// The app provides its shared modules to the bundle at runtime; Node cannot
-// require @opencode/plugin/gui (it has no `require` export), so this check
-// stands in for the host: `Plugin.define` returns its argument and every other
-// provided module is an inert placeholder, as in the app's other process.
-// It is a smoke test: `setup` is checked to exist but is not executed.
+// Node cannot require @opencode/plugin/gui (it has no `require` export), so this
+// stands in for the app: `Plugin.define` returns its argument and every other
+// module it provides is an inert placeholder. `setup` is checked, never run.
 
 // pluginSharedModules + pluginWindowModules from
 // node_modules/@opencode/plugin/dist/gui/modules.d.ts; keep in sync on SDK bumps.
@@ -29,10 +26,10 @@ const HOST_MODULES = new Set([
   '@opencode/client/solid',
 ])
 
-// Electron and Node builtins are always resolvable in the app's processes.
-const ALLOWED = new Set([...HOST_MODULES, 'electron', ...builtinModules])
+const APP_RESOLVABLE_MODULES = new Set([...HOST_MODULES, 'electron', ...builtinModules])
 
-const isHostModule = (id: string): boolean => id.startsWith('node:') || ALLOWED.has(id)
+const isHostModule = (id: string): boolean =>
+  id.startsWith('node:') || APP_RESOLVABLE_MODULES.has(id)
 
 const inert = (): unknown =>
   new Proxy(function placeholder() {}, {

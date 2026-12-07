@@ -14,13 +14,11 @@ interface State {
 }
 
 export interface BudgetStore {
-  /** Reactive. Hydrates the session from the server once when it is unknown. */
+  /** Loads an unknown session from the server on first read. */
   session(sessionID: string): SessionTotals | undefined
   wallet(): WalletSnapshot | null
-  /** True after an RPC call failed: the server part is missing or unreachable. */
   unavailable(): boolean
   summary(sessionID: string): Promise<SummaryResult>
-  /** Re-fetches the wallet from OpenRouter. Rejects on failure. */
   refresh(): Promise<void>
   onUpdated(listener: (event: UpdatedEvent) => void): () => void
 }
@@ -33,8 +31,7 @@ function shouldHydrate(stored: SessionTotals | undefined, result: SummaryResult)
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-// Window state, the GUI twin of the TUI's memory store. Must be called in
-// setup: createKeyed needs the plugin's owner.
+// Call it in setup: createKeyed needs the plugin's owner.
 export function createBudgetStore(ctx: GuiContext): BudgetStore {
   const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
   const listeners = new Set<(event: UpdatedEvent) => void>()

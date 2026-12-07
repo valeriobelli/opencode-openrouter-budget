@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  budgetShare,
+  tightestBudgetShare,
   budgetTone,
   effectiveBudgetLine,
   effectiveLeft,
@@ -32,14 +32,12 @@ const wallet = (fields: Partial<WalletSnapshot>): WalletSnapshot => ({ at: 0, ..
 const budget = (limitUSD: number | undefined, remainingUSD: number | undefined) =>
   wallet({ effectiveBudget: { scope: 'workspace', limitUSD, remainingUSD } })
 
-// Tone thresholds
 assert.equal(toneFor(null), undefined)
 assert.equal(toneFor(0.2), undefined, '20% is not below 20%')
 assert.equal(toneFor(0.1999), 'warning')
 assert.equal(toneFor(0.05), 'warning', '5% is not below 5%')
 assert.equal(toneFor(0.0499), 'danger')
 
-// Key budget: share of the key limit still available
 assert.equal(keyTone(null), undefined, 'no wallet → neutral')
 assert.equal(keyTone(wallet({ keyLimit: null, keyLimitRemaining: 3 })), undefined, 'no limit')
 assert.equal(keyTone(wallet({ keyLimit: 0, keyLimitRemaining: 0 })), undefined, 'zero limit')
@@ -53,7 +51,6 @@ assert.equal(keyShare(wallet({ keyLimit: 100, keyUsage: 90 })), 0.1, 'limit − 
 assert.equal(keyShare(wallet({ keyLimit: 100, keyUsage: 150 })), 0, 'overspent clamps to 0')
 assert.equal(keyShare(wallet({ keyLimit: 100, keyLimitRemaining: -3 })), 0, 'negative clamps')
 
-// Effective budget: remainingUSD / limitUSD
 assert.equal(effectiveTone(null), undefined)
 assert.equal(effectiveTone(wallet({ effectiveBudget: null })), undefined, 'no effective budget')
 assert.equal(effectiveTone(budget(undefined, 3)), undefined, 'no limit')
@@ -65,7 +62,6 @@ assert.equal(effectiveTone(budget(50, 2.5)), 'warning', '5% is not below 5%')
 assert.equal(effectiveTone(budget(50, 2.49)), 'danger')
 assert.equal(effectiveShare(budget(50, 60)), 1, 'clamps to 1')
 
-// The budget that blocks first wins
 const both = (keyLimitRemaining: number, remainingUSD: number) =>
   wallet({
     keyLimit: 100,
@@ -73,16 +69,15 @@ const both = (keyLimitRemaining: number, remainingUSD: number) =>
     effectiveBudget: { limitUSD: 100, remainingUSD },
   })
 
-assert.equal(budgetShare(both(50, 10)), 0.1)
+assert.equal(tightestBudgetShare(both(50, 10)), 0.1)
 assert.equal(budgetTone(both(50, 10)), 'warning', 'effective budget is tighter')
 assert.equal(budgetTone(both(3, 50)), 'danger', 'key is tighter')
 assert.equal(budgetTone(both(50, 50)), undefined)
-assert.equal(budgetShare(wallet({ keyLimit: 100, keyLimitRemaining: 30 })), 0.3, 'key only')
-assert.equal(budgetShare(budget(50, 5)), 0.1, 'effective budget only')
-assert.equal(budgetShare(wallet({ keyLimitRemaining: 30 })), null, 'neither has a limit')
+assert.equal(tightestBudgetShare(wallet({ keyLimit: 100, keyLimitRemaining: 30 })), 0.3, 'key only')
+assert.equal(tightestBudgetShare(budget(50, 5)), 0.1, 'effective budget only')
+assert.equal(tightestBudgetShare(wallet({ keyLimitRemaining: 30 })), null, 'neither has a limit')
 assert.equal(budgetTone(null), undefined)
 
-// Key line: an exhausted key shows $0.00 instead of disappearing
 assert.equal(keyBudgetLine(null), '')
 assert.equal(keyBudgetLine(wallet({})), '', 'unknown remaining')
 assert.equal(keyBudgetLine(wallet({ keyLimitRemaining: 0 })), '$0.00 key left')
@@ -106,7 +101,6 @@ assert.deepEqual(keyLeft(wallet({ keyLimitRemaining: 0 })), { amount: '$0.00 lef
 assert.equal(keyLeft(null), null)
 assert.equal(keyLeft(wallet({})), null)
 
-// Effective budget line
 assert.equal(effectiveLeft(null), null)
 assert.equal(effectiveLeft(wallet({ effectiveBudget: null })), null)
 assert.equal(effectiveLeft(budget(50, undefined)), null, 'unknown remaining')
@@ -120,13 +114,11 @@ assert.equal(
 )
 assert.equal(effectiveBudgetLine(wallet({})), null)
 
-// Global credits only when readable
 assert.equal(globalLeft(wallet({})), null)
 assert.equal(globalLeft(wallet({ creditsRemaining: 392.08 })), '$392.08 left')
 assert.equal(globalBudgetLine(null), null)
 assert.equal(globalBudgetLine(wallet({ creditsRemaining: 392.08 })), 'Global: $392.08 left')
 
-// Detail lines
 assert.deepEqual(walletDetailLines(null), ['Wallet: no data yet'])
 
 const fullDetail = walletDetailLines(
@@ -153,7 +145,6 @@ assert.ok(
   ),
 )
 
-// Session, split and pill labels: OpenRouter + BYOK
 const totals: SessionTotals = {
   totalUSD: 0.18324,
   byokUSD: 0.01,
@@ -174,12 +165,10 @@ assert.equal(
   'OpenRouter $0.1832 + BYOK $0.0100 (2 unknown)',
 )
 
-// Last request cost detail
 assert.equal(lastCostDetail(null, 0.01), undefined, 'no cost')
 assert.equal(lastCostDetail(0.0581, null), '$0.0581 + BYOK unknown')
 assert.equal(lastCostDetail(0.0581, 0.01), 'total $0.0681')
 
-// Entry cost and BYOK part
 const entry = (cost: number | null, byokCost?: number | null): Entry => ({
   ts: 0,
   kind: 'primary',
@@ -199,7 +188,6 @@ assert.equal(entryByok(entry(0.05, 0)), null)
 assert.equal(entryByok(entry(0.05, null)), 'BYOK unknown')
 assert.equal(entryByok(entry(0.05, 0.0123)), 'BYOK $0.0123')
 
-// Summary → session totals
 const summaryOf = (entries: Entry[]): SummaryResult => ({
   session: {
     sessionID: 's1',
