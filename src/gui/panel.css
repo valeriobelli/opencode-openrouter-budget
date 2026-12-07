@@ -25,6 +25,13 @@
   color: var(--text-weak);
 }
 
+.orb-unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .orb-stale {
   display: flex;
   align-items: center;

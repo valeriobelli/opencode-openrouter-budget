@@ -17,7 +17,7 @@ import {
   pillLabel,
   splitLine,
   type SessionTotals,
-} from './budget.ts'
+} from '../budget.ts'
 import type { GuiContext } from './definition.ts'
 import { refreshWithToast, type BudgetStore } from './store.ts'
 
@@ -134,7 +134,7 @@ function pillView(deps: PillDeps, input: ComposerPillProps): ComposerPillView | 
   return {
     label: pillLabel(totals),
     icon: ctx.icons.logo,
-    tone: totals ? budgetTone(wallet) : undefined,
+    tone: budgetTone(wallet),
     title: ctx.t('title'),
     rows: [
       ...lastRow(totals),

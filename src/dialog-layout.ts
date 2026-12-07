@@ -1,3 +1,4 @@
+import { ACTIVITY_URL, byokCountedNote, keyRemaining } from './budget.ts'
 import { balance, clock, count, money } from './format.ts'
 import type { SummaryResult, WalletSnapshot } from './rpc.ts'
 
@@ -59,7 +60,6 @@ const MIN_LIST_LINES = 3
 const KEY_HINTS = '↑↓ PgUp PgDn scroll · r refresh · esc close'
 const BYOK_NOTE = 'BYOK costs are reported by OpenRouter, not an invoice'
 const UNKNOWN_NOTE = '? = BYOK cost unknown'
-const ACTIVITY_URL = 'https://openrouter.ai/activity'
 
 const cell = (text: string, tone: Tone = 'base'): Cell => ({ text, tone })
 
@@ -150,27 +150,7 @@ function wrapParts(parts: readonly Cell[], width: number): Cell[][] {
   }, [])
 }
 
-function yesNo(value: boolean | undefined): string {
-  if (value === undefined) {
-    return 'unknown'
-  }
-
-  return value ? 'yes' : 'no'
-}
-
 const plural = (value: number, noun: string) => `${count(value)} ${noun}${value === 1 ? '' : 's'}`
-
-export function keyRemaining(wallet: WalletSnapshot): number | null {
-  if (typeof wallet.keyLimitRemaining === 'number') {
-    return wallet.keyLimitRemaining
-  }
-
-  if (typeof wallet.keyLimit === 'number' && typeof wallet.keyUsage === 'number') {
-    return Math.max(0, wallet.keyLimit - wallet.keyUsage)
-  }
-
-  return null
-}
 
 function spendRows(session: SummaryResult['session']): Row[] {
   const unknown =
@@ -202,10 +182,7 @@ function keyLimitRow(wallet: WalletSnapshot): Row[] {
   return [
     {
       label: withSuffix('Key limit', wallet.keyLimitReset),
-      parts: [
-        cell(`${balance(remaining)} left`),
-        cell(`BYOK counted: ${yesNo(wallet.includeByokInLimit)}`),
-      ],
+      parts: [cell(`${balance(remaining)} left`), cell(byokCountedNote(wallet.includeByokInLimit))],
     },
   ]
 }
@@ -223,7 +200,7 @@ function effectiveBudgetRow(wallet: WalletSnapshot): Row[] {
   return [
     {
       label: withSuffix('Effective budget', budget.scope),
-      parts: [...left, cell(`BYOK counted: ${yesNo(budget.includeByok)}`)],
+      parts: [...left, cell(byokCountedNote(budget.includeByok))],
     },
   ]
 }

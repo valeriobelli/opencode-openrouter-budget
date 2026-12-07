@@ -7,11 +7,10 @@ import {
   type PanelTab,
 } from '@opencode/plugin/gui'
 import { createSignal, For, onCleanup, Show } from 'solid-js'
-import { clock, count } from '../format.ts'
-import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
 import {
-  tightestBudgetShare,
+  ACTIVITY_URL,
   budgetTone,
+  byokCountedNote,
   effectiveBudgetLine,
   entryByok,
   entryCost,
@@ -19,8 +18,11 @@ import {
   keyBudgetLine,
   sessionLine,
   splitLine,
+  tightestBudgetShare,
   walletDetailLines,
-} from './budget.ts'
+} from '../budget.ts'
+import { clock, count } from '../format.ts'
+import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
 import { PANEL_ID } from './commands.ts'
 import type { GuiContext } from './definition.ts'
 import css from './panel.css?inline'
@@ -35,8 +37,6 @@ interface ViewDeps {
   readonly ui: BoundUi
 }
 
-const ACTIVITY_URL = 'https://openrouter.ai/activity'
-
 const tokens = (value: number | null) => (value === null ? '—' : count(value))
 
 function BudgetSection(props: { wallet: WalletSnapshot | null }) {
@@ -45,10 +45,23 @@ function BudgetSection(props: { wallet: WalletSnapshot | null }) {
   return (
     <section class="orb-section">
       <Show when={keyBudgetLine(props.wallet)}>
-        {(line) => <div class="orb-num">{line()}</div>}
+        {(line) => (
+          <div class="orb-num">
+            {line()}
+            <span class="orb-weak"> · {byokCountedNote(props.wallet?.includeByokInLimit)}</span>
+          </div>
+        )}
       </Show>
       <Show when={effectiveBudgetLine(props.wallet)}>
-        {(line) => <div class="orb-num">{line()}</div>}
+        {(line) => (
+          <div class="orb-num">
+            {line()}
+            <span class="orb-weak">
+              {' '}
+              · {byokCountedNote(props.wallet?.effectiveBudget?.includeByok)}
+            </span>
+          </div>
+        )}
       </Show>
       <Show when={share() !== null}>
         <div class="orb-bar" aria-hidden="true" data-tone={budgetTone(props.wallet) ?? 'ok'}>
@@ -121,7 +134,7 @@ function Unavailable(props: { deps: ViewDeps; onRetry: () => void }) {
   const { ctx, ui } = props.deps
 
   return (
-    <div class="orb-section">
+    <div class="orb-unavailable">
       <div>{ctx.t('panel.unavailable')}</div>
       <ui.Button variant="neutral" size="small" icon="refresh" onClick={props.onRetry}>
         {ctx.t('panel.retry')}
@@ -145,7 +158,10 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
     }),
   )
 
-  const summary = createLatest(version, (_, signal) => store.summary(props.sessionID, signal))
+  const summary = createLatest(
+    () => `${store.clientGeneration()}\n${version()}`,
+    (_, signal) => store.summary(props.sessionID, signal),
+  )
 
   const refresh = async () => {
     setBusy(true)

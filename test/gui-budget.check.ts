@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
-  tightestBudgetShare,
   budgetTone,
+  byokCountedNote,
   effectiveBudgetLine,
   effectiveLeft,
   effectiveShare,
@@ -19,11 +19,12 @@ import {
   sessionLine,
   shouldHydrate,
   splitLine,
+  tightestBudgetShare,
   toneFor,
   totalsFromSummary,
   walletDetailLines,
   type SessionTotals,
-} from '../src/gui/budget.ts'
+} from '../src/budget.ts'
 import type { SummaryResult, WalletSnapshot } from '../src/rpc.ts'
 
 type Entry = SummaryResult['entries'][number]
@@ -234,5 +235,9 @@ assert.equal(shouldHydrate(undefined, summaryOf([])), false, 'nothing captured')
 assert.equal(shouldHydrate(storedWith(1), twoRequests), true, 'server is ahead')
 assert.equal(shouldHydrate(storedWith(2), twoRequests), false, 'events already caught up')
 assert.equal(shouldHydrate(storedWith(3), twoRequests), false, 'late reply')
+
+assert.equal(byokCountedNote(true), 'BYOK counted: yes')
+assert.equal(byokCountedNote(false), 'BYOK counted: no')
+assert.equal(byokCountedNote(undefined), 'BYOK counted: unknown')
 
 console.log('gui budget tests passed')

@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { compileFunction } from 'node:vm'
+import * as guiMain from '@opencode/plugin/gui/main'
 
-// Node cannot require @opencode/plugin/gui (it has no `require` export), so this
-// stands in for the app: `Plugin.define` returns its argument and every other
-// module it provides is an inert placeholder. `setup` is checked, never run.
+// The desktop main process also evaluates ./gui-experimental, with @opencode/plugin/gui
+// bound to the main SDK (where window-only exports are undefined) and window modules
+// stubbed as inert placeholders. `setup` is checked, never run.
 
 // pluginSharedModules + pluginWindowModules from
 // node_modules/@opencode/plugin/dist/gui/modules.d.ts; keep in sync on SDK bumps.
@@ -38,16 +39,16 @@ const inert = (): unknown =>
     construct: () => inert() as object,
   })
 
-const provided: Record<string, Record<string, unknown>> = {
-  '@opencode/plugin/gui': { Plugin: { define: (definition: unknown) => definition } },
-}
-
 function hostRequire(id: string): unknown {
   assert.ok(isHostModule(id), `bundle requires ${id}, which the app does not provide`)
 
-  return new Proxy(provided[id] ?? {}, {
-    get: (target, key) => (key in target ? target[key as string] : inert()),
-  })
+  // No inert fallback: calling a window-only SDK export at module scope must fail here,
+  // just as it would in Electron's main process.
+  if (id === '@opencode/plugin/gui' || id === '@opencode/plugin/gui/main') {
+    return guiMain
+  }
+
+  return new Proxy({}, { get: () => inert() })
 }
 
 const code = readFileSync(new URL('../dist/gui-experimental.cjs', import.meta.url), 'utf8')

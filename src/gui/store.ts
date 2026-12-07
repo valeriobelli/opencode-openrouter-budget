@@ -1,7 +1,7 @@
 import { createKeyed } from '@opencode/plugin/gui'
-import { onCleanup } from 'solid-js'
+import { createSignal, onCleanup } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { shouldHydrate, totalsFromSummary, type SessionTotals } from './budget.ts'
+import { shouldHydrate, totalsFromSummary, type SessionTotals } from '../budget.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from '../rpc.ts'
 import type { GuiContext } from './definition.ts'
 
@@ -18,6 +18,7 @@ export interface BudgetStore {
   session(sessionID: string): SessionTotals | undefined
   wallet(): WalletSnapshot | null
   unavailable(): boolean
+  clientGeneration(): number
   summary(sessionID: string, signal?: AbortSignal): Promise<SummaryResult>
   refresh(): Promise<WalletSnapshot>
   onUpdated(listener: (event: UpdatedEvent) => void): () => void
@@ -29,14 +30,19 @@ const errorText = (error: unknown): string =>
 // Call it in setup: createKeyed needs the plugin's owner.
 export function createBudgetStore(ctx: GuiContext): BudgetStore {
   const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
+  const [clientGeneration, setClientGeneration] = createSignal(0)
   const listeners = new Set<(event: UpdatedEvent) => void>()
   const hydrated = new Set<string>()
+  let walletVersion = 0
   // ctx.client changes after a server restart, and replies from a replaced
   // client are stale: each call keeps its client and writes only while current.
   const isCurrent = (client: Client) => client === ctx.client
+  const isLatestWallet = (client: Client, version: number) =>
+    isCurrent(client) && version === walletVersion
   const contractOf = (client: Client) => client.rpc(CostContract)
 
   const loadWallet = async (client: Client): Promise<void> => {
+    const version = ++walletVersion
     const next: Partial<State> = await contractOf(client)
       .wallet({})
       .then(
@@ -44,7 +50,7 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
         () => ({ unavailable: true }),
       )
 
-    if (isCurrent(client)) {
+    if (isLatestWallet(client, version)) {
       setState(next)
     }
   }
@@ -87,6 +93,7 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
     (client) => {
       // A new client may reach a server that failed before: hydrate again.
       hydrated.clear()
+      setClientGeneration((value) => value + 1)
 
       const contract = contractOf(client)
 
@@ -131,13 +138,17 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
     },
     wallet: () => state.wallet,
     unavailable: () => state.unavailable,
+    clientGeneration,
     summary,
     refresh: async () => {
       const client = ctx.client
+      const version = ++walletVersion
       const { wallet } = await contractOf(client)
         .refresh({})
         .catch((error: unknown) => {
-          markUnavailable(client)
+          if (version === walletVersion) {
+            markUnavailable(client)
+          }
 
           throw error
         })
@@ -147,7 +158,7 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
       }
 
       // Replace the snapshot: a path setter would merge it and keep a stale `reason`.
-      if (isCurrent(client)) {
+      if (isLatestWallet(client, version)) {
         setState({ wallet, unavailable: false })
       }
 

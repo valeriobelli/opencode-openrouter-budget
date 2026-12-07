@@ -1,8 +1,7 @@
-import { keyRemaining } from '../dialog-layout.ts'
-import { balance, clock, money } from '../format.ts'
-import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
+import { balance, clock, money } from './format.ts'
+import type { SummaryResult, WalletSnapshot } from './rpc.ts'
 
-// Strings the TUI also shows must stay identical to src/tui.tsx.
+export const ACTIVITY_URL = 'https://openrouter.ai/activity'
 
 export type BudgetTone = 'warning' | 'danger'
 
@@ -47,6 +46,24 @@ export function totalsFromSummary(summary: SummaryResult): SessionTotals {
 }
 
 const isKnown = (value: number | null | undefined): value is number => typeof value === 'number'
+
+export function keyRemaining(wallet: WalletSnapshot): number | null {
+  if (isKnown(wallet.keyLimitRemaining)) {
+    return wallet.keyLimitRemaining
+  }
+
+  if (isKnown(wallet.keyLimit) && isKnown(wallet.keyUsage)) {
+    return Math.max(0, wallet.keyLimit - wallet.keyUsage)
+  }
+
+  return null
+}
+
+export function byokCountedNote(value: boolean | undefined): string {
+  const answer = value === undefined ? 'unknown' : value ? 'yes' : 'no'
+
+  return `BYOK counted: ${answer}`
+}
 
 const WARNING_SHARE = 0.2
 const DANGER_SHARE = 0.05
