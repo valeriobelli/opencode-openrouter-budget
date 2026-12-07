@@ -17,6 +17,7 @@ import {
   lastCostDetail,
   pillLabel,
   sessionLine,
+  shouldHydrate,
   splitLine,
   toneFor,
   totalsFromSummary,
@@ -224,5 +225,14 @@ assert.deepEqual(
   },
   'last entry; absent byokCost → null',
 )
+
+const twoRequests = summaryOf([entry(0.1), entry(0.32)])
+const storedWith = (requests: number) => ({ ...totalsFromSummary(twoRequests), requests })
+
+assert.equal(shouldHydrate(undefined, twoRequests), true, 'unknown session')
+assert.equal(shouldHydrate(undefined, summaryOf([])), false, 'nothing captured')
+assert.equal(shouldHydrate(storedWith(1), twoRequests), true, 'server is ahead')
+assert.equal(shouldHydrate(storedWith(2), twoRequests), false, 'events already caught up')
+assert.equal(shouldHydrate(storedWith(3), twoRequests), false, 'late reply')
 
 console.log('gui budget tests passed')

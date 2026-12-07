@@ -29,6 +29,11 @@ function lastFields(last: Entry | undefined) {
   return { lastModel: last.model, lastCost: last.cost, lastByokCost: last.byokCost ?? null }
 }
 
+// A late summary must not overwrite totals that live events already advanced.
+export function shouldHydrate(stored: SessionTotals | undefined, result: SummaryResult): boolean {
+  return result.entries.length > 0 && (!stored || stored.requests < result.session.requests)
+}
+
 export function totalsFromSummary(summary: SummaryResult): SessionTotals {
   const { session } = summary
 
@@ -94,7 +99,6 @@ export function keyLeft(
   return { amount: `${balance(remaining)} left`, reset: wallet?.keyLimitReset ?? null }
 }
 
-// The TUI's key line, except that an exhausted key shows `$0.00 key left`.
 export function keyBudgetLine(wallet: WalletSnapshot | null): string {
   const remaining = remainingOf(wallet)
 

@@ -37,6 +37,8 @@ interface ViewDeps {
 
 const ACTIVITY_URL = 'https://openrouter.ai/activity'
 
+const tokens = (value: number | null) => (value === null ? '—' : count(value))
+
 function BudgetSection(props: { wallet: WalletSnapshot | null }) {
   const share = () => tightestBudgetShare(props.wallet)
 
@@ -82,19 +84,27 @@ function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
         <span class="orb-num">{entryCost(props.entry)}</span>
       </div>
       <div class="orb-weak orb-num">
-        in {count(props.entry.promptTokens ?? 0)} → out {count(props.entry.completionTokens ?? 0)}
+        in {tokens(props.entry.promptTokens)} → out {tokens(props.entry.completionTokens)}
         <Show when={byok()}>{(part) => ` · ${part()}`}</Show>
       </div>
     </div>
   )
 }
 
-function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[] }) {
+function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[]; total: number }) {
   const ctx = props.deps.ctx
+  // The server sends only the newest entries of a long session.
+  const heading = () =>
+    props.entries.length < props.total
+      ? ctx.t('panel.requestsShown', {
+          shown: count(props.entries.length),
+          total: count(props.total),
+        })
+      : ctx.t('panel.requests')
 
   return (
     <section class="orb-section">
-      <div class="orb-strong">{ctx.t('panel.requests')}</div>
+      <div class="orb-strong">{heading()}</div>
       <Show
         when={props.entries.length}
         fallback={<div class="orb-weak">{ctx.t('panel.empty')}</div>}
@@ -135,12 +145,7 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
     }),
   )
 
-  // A string key (never falsy, unlike version 0), so each version fetches once.
-  // The RPC client takes no abort signal: createLatest drops a superseded reply.
-  const summary = createLatest(
-    () => `${props.sessionID}\n${version()}`,
-    () => store.summary(props.sessionID),
-  )
+  const summary = createLatest(version, (_, signal) => store.summary(props.sessionID, signal))
 
   const refresh = async () => {
     setBusy(true)
@@ -181,8 +186,20 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
                 />
               </ui.Tooltip>
             </header>
+            <Show when={summary.error}>
+              <div class="orb-stale">
+                <span class="orb-weak">{ctx.t('panel.stale')}</span>
+                <ui.Button variant="ghost" size="small" icon="refresh" onClick={bump}>
+                  {ctx.t('panel.retry')}
+                </ui.Button>
+              </div>
+            </Show>
             <BudgetSection wallet={store.wallet() ?? result().wallet} />
-            <RequestsSection deps={props.deps} entries={result().entries} />
+            <RequestsSection
+              deps={props.deps}
+              entries={result().entries}
+              total={result().session.requests}
+            />
             <button
               type="button"
               class="orb-link"
@@ -200,10 +217,17 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
 // The render stays mounted across session switches: keying by id gives each
 // session its own owner, so one session's data never shows under another.
 function PanelView(props: { deps: ViewDeps; session: MountedSession }) {
+  const ctx = props.deps.ctx
+
   return (
     <div class="orb-panel">
-      <Show when={props.session.id} keyed>
-        {(id) => <SessionView deps={props.deps} sessionID={id} />}
+      <Show
+        when={props.session.server.builtin}
+        fallback={<div class="orb-weak">{ctx.t('panel.otherServer')}</div>}
+      >
+        <Show when={props.session.id} keyed>
+          {(id) => <SessionView deps={props.deps} sessionID={id} />}
+        </Show>
       </Show>
     </div>
   )

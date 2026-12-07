@@ -1,7 +1,7 @@
 import { createKeyed } from '@opencode/plugin/gui'
 import { onCleanup } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { totalsFromSummary, type SessionTotals } from './budget.ts'
+import { shouldHydrate, totalsFromSummary, type SessionTotals } from './budget.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from '../rpc.ts'
 import type { GuiContext } from './definition.ts'
 
@@ -18,14 +18,9 @@ export interface BudgetStore {
   session(sessionID: string): SessionTotals | undefined
   wallet(): WalletSnapshot | null
   unavailable(): boolean
-  summary(sessionID: string): Promise<SummaryResult>
-  refresh(): Promise<void>
+  summary(sessionID: string, signal?: AbortSignal): Promise<SummaryResult>
+  refresh(): Promise<WalletSnapshot>
   onUpdated(listener: (event: UpdatedEvent) => void): () => void
-}
-
-// A late summary must not overwrite totals that live events already advanced.
-function shouldHydrate(stored: SessionTotals | undefined, result: SummaryResult): boolean {
-  return result.entries.length > 0 && (!stored || stored.requests <= result.session.requests)
 }
 
 const errorText = (error: unknown): string =>
@@ -36,40 +31,54 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
   const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
   const listeners = new Set<(event: UpdatedEvent) => void>()
   const hydrated = new Set<string>()
-  // ctx.client changes after a server restart: read it at each call.
-  const rpc = () => ctx.client.rpc(CostContract)
+  // ctx.client changes after a server restart, and replies from a replaced
+  // client are stale: each call keeps its client and writes only while current.
+  const isCurrent = (client: Client) => client === ctx.client
+  const contractOf = (client: Client) => client.rpc(CostContract)
 
-  // Results from a replaced client are stale: drop them.
-  const loadWallet = async (client: Client = ctx.client): Promise<void> => {
-    const next: Partial<State> = await client
-      .rpc(CostContract)
+  const loadWallet = async (client: Client): Promise<void> => {
+    const next: Partial<State> = await contractOf(client)
       .wallet({})
       .then(
         (result) => ({ wallet: result.wallet, unavailable: false }),
         () => ({ unavailable: true }),
       )
 
-    if (client === ctx.client) {
+    if (isCurrent(client)) {
       setState(next)
     }
   }
 
-  const summary = async (sessionID: string): Promise<SummaryResult> => {
-    try {
-      const result = await rpc().summary({ sessionID })
-
-      setState('unavailable', false)
-
-      if (shouldHydrate(state.sessions[sessionID], result)) {
-        setState('sessions', sessionID, totalsFromSummary(result))
-      }
-
-      return result
-    } catch (error) {
+  // An aborted call was superseded: it says nothing about the server.
+  const markUnavailable = (client: Client, signal?: AbortSignal) => {
+    if (isCurrent(client) && !signal?.aborted) {
       setState('unavailable', true)
-
-      throw error
     }
+  }
+
+  const applySummary = (sessionID: string, result: SummaryResult) => {
+    setState('unavailable', false)
+
+    if (shouldHydrate(state.sessions[sessionID], result)) {
+      setState('sessions', sessionID, totalsFromSummary(result))
+    }
+  }
+
+  const summary = async (sessionID: string, signal?: AbortSignal): Promise<SummaryResult> => {
+    const client = ctx.client
+    const result = await contractOf(client)
+      .summary({ sessionID }, { signal })
+      .catch((error: unknown) => {
+        markUnavailable(client, signal)
+
+        throw error
+      })
+
+    if (isCurrent(client)) {
+      applySummary(sessionID, result)
+    }
+
+    return result
   }
 
   // Re-subscribes for each client, so events survive a server restart.
@@ -79,7 +88,7 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
       // A new client may reach a server that failed before: hydrate again.
       hydrated.clear()
 
-      const contract = client.rpc(CostContract)
+      const contract = contractOf(client)
 
       const stopUpdated = contract.events.on('updated', (event) => {
         const { sessionID, ...totals } = event.data
@@ -107,10 +116,14 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
       const totals = state.sessions[sessionID]
 
       if (!totals && !hydrated.has(sessionID)) {
+        const client = ctx.client
+
         hydrated.add(sessionID)
 
         void summary(sessionID).catch(() => {
-          hydrated.delete(sessionID)
+          if (isCurrent(client)) {
+            hydrated.delete(sessionID)
+          }
         })
       }
 
@@ -120,28 +133,25 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
     unavailable: () => state.unavailable,
     summary,
     refresh: async () => {
-      const wallet = await rpc()
+      const client = ctx.client
+      const { wallet } = await contractOf(client)
         .refresh({})
-        .then(
-          (result) => {
-            setState('unavailable', false)
+        .catch((error: unknown) => {
+          markUnavailable(client)
 
-            return result.wallet
-          },
-          (error: unknown) => {
-            setState('unavailable', true)
+          throw error
+        })
 
-            throw error
-          },
-        )
-
-      // No data is not an RPC failure: keep the last snapshot, report the error.
       if (!wallet) {
         throw new Error('OpenRouter returned no wallet data')
       }
 
-      // The server also emits wallet.updated, which triggers one more (harmless) fetch.
-      setState('wallet', wallet)
+      // Replace the snapshot: a path setter would merge it and keep a stale `reason`.
+      if (isCurrent(client)) {
+        setState({ wallet, unavailable: false })
+      }
+
+      return wallet
     },
     onUpdated: (listener) => {
       listeners.add(listener)
@@ -158,18 +168,18 @@ function showRefreshFailed(ctx: GuiContext, description: string): void {
 // The server's refresh never throws for OpenRouter failures: it returns a
 // wallet whose `reason` says what went wrong.
 export async function refreshWithToast(ctx: GuiContext, store: BudgetStore): Promise<void> {
-  try {
-    await store.refresh()
-  } catch (error) {
+  const wallet = await store.refresh().catch((error: unknown) => {
     showRefreshFailed(ctx, errorText(error))
 
+    return null
+  })
+
+  if (!wallet) {
     return
   }
 
-  const reason = store.wallet()?.reason
-
-  if (reason) {
-    showRefreshFailed(ctx, reason)
+  if (wallet.reason) {
+    showRefreshFailed(ctx, wallet.reason)
   } else {
     ctx.toast.show({ variant: 'success', title: ctx.t('wallet.refreshed') })
   }

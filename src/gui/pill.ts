@@ -126,7 +126,7 @@ function pillView(deps: PillDeps, input: ComposerPillProps): ComposerPillView | 
   const totals = store.session(input.session.id)
   const wallet = store.wallet()
 
-  // Like the TUI: without the server part there is nothing to show yet.
+  // Without the server part there are no totals to show, only a pill stuck on waiting.
   if (!totals && store.unavailable()) {
     return undefined
   }
@@ -147,12 +147,13 @@ function pillView(deps: PillDeps, input: ComposerPillProps): ComposerPillView | 
   }
 }
 
+// The store reads the app's own server: a session on another server has no ledger there.
+const tracksSpend = (input: ComposerPillProps) =>
+  input.session.server.builtin && input.screen.composer.model()?.providerID === 'openrouter'
+
 export function addPill(deps: PillDeps): void {
   deps.ctx.add(ComposerPill, {
     id: 'spend',
-    show: (input) =>
-      input.screen.composer.model()?.providerID === 'openrouter'
-        ? pillView(deps, input)
-        : undefined,
+    show: (input) => (tracksSpend(input) ? pillView(deps, input) : undefined),
   })
 }
