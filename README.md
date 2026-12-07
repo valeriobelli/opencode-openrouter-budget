@@ -180,7 +180,7 @@ machine; the plugin collects no telemetry and reports nothing anywhere else.
 
 ```sh
 pnpm install
-pnpm run check   # format:check + lint + typecheck + test + build + bundle check + fallow
+pnpm run check   # format:check + lint + typecheck + test + fallow
 ```
 
 To hack on it live, point OpenCode at a local checkout instead of the
