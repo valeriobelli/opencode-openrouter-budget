@@ -6,6 +6,8 @@ pre-commit:
       run: pnpm exec oxlint {staged_files}
     format:
       glob: '*.{ts,tsx,js,mjs,cjs,json,jsonc,md,yml,yaml}'
+      exclude:
+        - '.agents/skills/openspec*/**'
       run: pnpm exec oxfmt --check {staged_files}
     zizmor:
       glob: '.github/**/*.{yml,yaml}'
