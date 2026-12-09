@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  OpenCode plugin that shows OpenRouter spend in the TUI sidebar and dialog, and in the desktop GUI.
+  openspec/specs holds product behaviour. docs/adr holds architecture decisions and is append-only.
+  Host and upstream quirks are pinned by tests first, else by an `// upstream: <https link> <reason>` comment.

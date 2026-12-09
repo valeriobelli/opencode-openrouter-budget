@@ -50,8 +50,9 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "fallow": "fallow --skip health && fallow health --css",
+    "specs": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict --no-interactive",
     "test": "pnpm run build && node --test --conditions=browser 'test/*.ts'",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run specs && pnpm run test && pnpm run fallow",
     "changeset": "changeset",
     "prepare": "lefthook install"
   },
@@ -61,6 +62,7 @@
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@commitlint/types": "21.2.3",
+    "@fission-ai/openspec": "2.3.0",
     "@opencode/plugin": "^2.4.4",
     "@opentui/solid": "^0.8.4",
     "@stylistic/eslint-plugin": "5.10.0",
