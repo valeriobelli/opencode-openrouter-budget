@@ -1,4 +1,4 @@
-# 3. Response capture and the session ledger
+# 3. Capture usage from a teed copy of the response
 
 - Status: Accepted
 - Date: 2026-12-09
@@ -9,12 +9,14 @@ The server plugin reads usage from OpenRouter responses that OpenCode is already
 
 ## Decision
 
-- `onResponse` (`src/index.ts`) tees the response body. It replaces `event.response` with the main branch first, and only then parses the clone in the background (`consume`). Because of this order, a parsing failure can never break or delay the model stream.
-- `consume` returns quietly when reading the clone throws. An aborted or interrupted request has no usage worth recording.
-- `recordEntry` keeps only the newest `MAX_ENTRIES` (1000) entries per session. `totalUSD` and `byokUSD` add up every request, including requests whose entries were dropped.
-- `summaryFor` sends only the newest 200 entries. Clients compare `entries.length` with `session.requests`, and say "N of M shown" when the list is partial (`requestsHeading` in `src/dialog-layout.ts`, `RequestsSection` in `src/gui/panel.tsx`).
+- `onResponse` (`src/index.ts`) tees the response body with `splitStream`. It replaces `event.response` with the main branch first, and only then parses the other branch in the background (`consume`). Because of this order, a parsing failure can never break or delay the model stream.
+- Nothing in `consume` may throw back into `onResponse`, and `onResponse` never awaits it.
+
+## Considered options
+
+- **Tee the body, replace the response, then parse the copy.** Chosen. It has been in place since the first commit (`00cddf9`).
+- Other approaches were not recorded.
 
 ## Consequences
 
-- Spend totals stay exact after old entries are dropped. The list of requests may be partial, and the UI says so.
-- Known gap: `session.requests` is `ledger.entries.length`, so it stops at 1000 while the spend totals keep growing.
+- Product rules for what the ledger records live in `openspec/specs/request-ledger/spec.md`.

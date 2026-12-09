@@ -66,7 +66,7 @@ const noComments: Rule = {
     docs: { description: 'Ban comments; ratchet existing ones down through a per-file baseline.' },
     messages: {
       banned:
-        'Comments are banned (docs/adr/0001-no-code-comments.md): name the what, put behaviour in openspec/specs, a decision in an ADR, a host quirk in a test. {{file}} may keep {{allowed}} comment(s), has {{count}}.',
+        'Comments are banned (docs/adr/0001-no-code-comments.md): name the what, put behaviour in openspec/specs, a decision in an ADR, a host quirk in a test or an `// upstream:` note. {{file}} may keep {{allowed}} comment(s), has {{count}}.',
       malformedUpstream:
         'Write an upstream note as one line comment on its own line, directly above the code: `// upstream: https://<link> <reason>`.',
       staleBaseline:
