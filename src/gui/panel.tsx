@@ -107,7 +107,6 @@ function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
 }
 
 function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[]; total: number }) {
-  // The server sends only the newest entries of a long session.
   const heading = () =>
     props.entries.length < props.total
       ? props.deps.ctx.t('panel.requestsShown', {
@@ -147,7 +146,6 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
   const [busy, setBusy] = createSignal(false)
   const bump = () => setVersion((value) => value + 1)
 
-  // Events carry totals only: re-pull the entries when this session changes.
   createEffect(() => {
     const sessionID = props.sessionID
 
@@ -234,8 +232,7 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
   )
 }
 
-// The render stays mounted across session switches: keying by id gives each
-// session its own owner, so one session's data never shows under another.
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/registries.ts#L250-L251 render stays mounted across sessions; key it by id
 function PanelView(props: { deps: ViewDeps; session: MountedSession }) {
   return (
     <div class="orb-panel orb-stack" data-gap="4">
@@ -254,7 +251,7 @@ function PanelView(props: { deps: ViewDeps; session: MountedSession }) {
 export function addPanel(deps: ViewDeps): void {
   const { ctx } = deps
 
-  // Stable object: the host remounts a tab trigger when the object changes.
+  // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/registries.ts#L170-L171 a new tab object renders its label again
   const tab: PanelTab = {
     id: PANEL_ID,
     get title() {
@@ -270,7 +267,6 @@ export function addPanel(deps: ViewDeps): void {
     region: 'side',
     width: 'narrow',
     list: (input) => (input.open.includes(PANEL_ID) ? [tab] : []),
-    // props.session is a reactive getter: never destructure it here.
     render: (props) => <PanelView deps={deps} session={props.session} />,
   })
 }

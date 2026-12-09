@@ -71,7 +71,6 @@ const fakeCtx = {
   },
 }
 
-// Partial test stub for OpenCode's 25-domain Context; setup only reads the four fields above.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const cleanup = await plugin.setup(fakeCtx as unknown as SetupArg)
 

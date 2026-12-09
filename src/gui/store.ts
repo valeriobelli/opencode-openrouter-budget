@@ -14,7 +14,6 @@ interface State {
 }
 
 export interface BudgetStore {
-  /** Loads an unknown session from the server on first read. */
   session(sessionID: string): SessionTotals | undefined
   wallet(): WalletSnapshot | null
   unavailable(): boolean
@@ -29,15 +28,12 @@ const errorText = (error: unknown): string =>
 
 const contractOf = (client: Client) => client.rpc(CostContract)
 
-// Call it in setup: createKeyed needs the plugin's owner.
 export function createBudgetStore(ctx: GuiContext): BudgetStore {
   const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
   const [clientGeneration, setClientGeneration] = createSignal(0)
   const listeners = new Set<(event: UpdatedEvent) => void>()
   const hydrated = new Set<string>()
   let walletVersion = 0
-  // ctx.client changes after a server restart, and replies from a replaced
-  // client are stale: each call keeps its client and writes only while current.
   const isCurrent = (client: Client) => client === ctx.client
   const isLatestWallet = (client: Client, version: number) =>
     isCurrent(client) && version === walletVersion
@@ -58,7 +54,6 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
     setState(next)
   }
 
-  // An aborted call was superseded: it says nothing about the server.
   const markUnavailable = (client: Client, signal?: AbortSignal) => {
     if (!isCurrent(client) || signal?.aborted) {
       return
@@ -94,11 +89,9 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
     return result
   }
 
-  // Re-subscribes for each client, so events survive a server restart.
   createKeyed(
     () => ctx.client,
     (client) => {
-      // A new client may reach a server that failed before: hydrate again.
       hydrated.clear()
       setClientGeneration((value) => value + 1)
 
@@ -166,7 +159,6 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
         throw new Error('OpenRouter returned no wallet data')
       }
 
-      // Replace the snapshot: a path setter would merge it and keep a stale `reason`.
       if (isLatestWallet(client, version)) {
         setState({ wallet, unavailable: false })
       }
@@ -185,8 +177,6 @@ function showRefreshFailed(ctx: GuiContext, description: string): void {
   ctx.toast.show({ variant: 'error', title: ctx.t('wallet.failed'), description })
 }
 
-// The server's refresh never throws for OpenRouter failures: it returns a
-// wallet whose `reason` says what went wrong.
 export async function refreshWithToast(ctx: GuiContext, store: BudgetStore): Promise<void> {
   const wallet = await store.refresh().catch((error: unknown) => {
     showRefreshFailed(ctx, errorText(error))

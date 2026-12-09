@@ -6,8 +6,7 @@ import type {
   UiTooltipProps,
 } from '@opencode/plugin/gui'
 
-// ctx.ui declares its components as methods; bound wrappers keep `this` and
-// satisfy the unbound-method lint rule in JSX (`<ui.Button>`).
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/host-apis.ts#L2121 Ui components are methods: <ui.Button> fails unbound-method
 export function bindUi(ui: Ui) {
   return {
     Button: (props: UiButtonProps) => ui.Button(props),
