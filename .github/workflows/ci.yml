@@ -76,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0 # changed-file scoping needs history
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
@@ -88,10 +88,6 @@ jobs:
         with:
           version: '3.34.1'
           command: audit
-          # fallow 3.34 emits a multi-run SARIF, which code scanning rejects
-          # ("multiple SARIF runs with the same category", changelog
-          # 2025-07-21). Annotations and the job summary still surface
-          # findings; re-enable once fallow ships a single-run SARIF.
           sarif: false
           branded-token: false
 

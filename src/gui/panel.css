@@ -1,4 +1,3 @@
-/* Scoped to .orb-panel so local scale tokens never leak into the host document. */
 .orb-panel {
   --orb-space-1: 2px;
   --orb-space-2: 4px;
