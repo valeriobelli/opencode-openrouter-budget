@@ -8,8 +8,6 @@ import * as guiMain from '@opencode/plugin/gui/main'
 // bound to the main SDK (where window-only exports are undefined) and window modules
 // stubbed as inert placeholders. `setup` is checked, never run.
 
-// pluginSharedModules + pluginWindowModules from
-// node_modules/@opencode/plugin/dist/gui/modules.d.ts; keep in sync on SDK bumps.
 const HOST_MODULES = new Set([
   'effect',
   '@opencode/plugin/gui',
@@ -26,6 +24,36 @@ const HOST_MODULES = new Set([
   '@opencode/plugin/gui/browser',
   '@opencode/client/solid',
 ])
+
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/package.json#L30 the host module lists are not exported, so read dist/gui/modules.js by file URL
+const SDK_MODULE_LISTS_URL = new URL('./modules.js', import.meta.resolve('@opencode/plugin/gui'))
+
+const sdkModuleLists: unknown = await import(SDK_MODULE_LISTS_URL.href)
+
+const isStringList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+const readSdkModuleList = (exportName: string): readonly string[] => {
+  assert.ok(typeof sdkModuleLists === 'object' && sdkModuleLists !== null)
+
+  const moduleList: unknown = Reflect.get(sdkModuleLists, exportName)
+
+  assert.ok(
+    isStringList(moduleList),
+    `${exportName} is not a string list in ${SDK_MODULE_LISTS_URL.pathname}`,
+  )
+
+  return moduleList
+}
+
+assert.deepEqual(
+  [...HOST_MODULES].toSorted(),
+  [
+    ...readSdkModuleList('pluginSharedModules'),
+    ...readSdkModuleList('pluginWindowModules'),
+  ].toSorted(),
+  `HOST_MODULES no longer matches pluginSharedModules + pluginWindowModules in ${SDK_MODULE_LISTS_URL.pathname}: update HOST_MODULES to the installed SDK`,
+)
 
 const APP_RESOLVABLE_MODULES = new Set([...HOST_MODULES, 'electron', ...builtinModules])
 
