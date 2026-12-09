@@ -10,7 +10,29 @@ type Comment = ReturnType<RuleContext['sourceCode']['getAllComments']>[number]
 const TOOL_DIRECTIVE =
   /^\*?\s*(@jsxImportSource\s|oxlint-(disable|enable)(-next-line|-line)?(\s|$))/
 
+const UPSTREAM_PREFIX = /^\s*upstream:/
+
+const UPSTREAM_NOTE = /^ upstream: https:\/\/\S+ +\S.*$/
+
 const isToolDirective = (comment: Comment) => TOOL_DIRECTIVE.test(comment.value)
+
+const isUpstreamAttempt = (comment: Comment) => UPSTREAM_PREFIX.test(comment.value)
+
+type SourceLines = RuleContext['sourceCode']['lines']
+
+const startsItsLine = (comment: Comment, lines: SourceLines) =>
+  (lines[comment.loc.start.line - 1] ?? '').slice(0, comment.loc.start.column).trim() === ''
+
+const CODE_LINE = /^\s*[^\s/]/
+
+const precedesCode = (comment: Comment, lines: SourceLines) =>
+  CODE_LINE.test(lines[comment.loc.end.line] ?? '')
+
+const isUpstreamNote = (comment: Comment, lines: SourceLines) =>
+  comment.type === 'Line' &&
+  UPSTREAM_NOTE.test(comment.value) &&
+  startsItsLine(comment, lines) &&
+  precedesCode(comment, lines)
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null
@@ -44,7 +66,9 @@ const noComments: Rule = {
     docs: { description: 'Ban comments; ratchet existing ones down through a per-file baseline.' },
     messages: {
       banned:
-        'Comments are banned (docs/adr/0001-no-code-comments.md): name the what, move the why into an ADR. {{file}} may keep {{allowed}} comment(s), has {{count}}.',
+        'Comments are banned (docs/adr/0001-no-code-comments.md): name the what, put behaviour in openspec/specs, a decision in an ADR, a host quirk in a test. {{file}} may keep {{allowed}} comment(s), has {{count}}.',
+      malformedUpstream:
+        'Write an upstream note as one line comment on its own line, directly above the code: `// upstream: https://<link> <reason>`.',
       staleBaseline:
         '{{file}} has {{count}} comment(s) but lint/comment-baseline.json allows {{allowed}}: lower the baseline to {{count}}.',
     },
@@ -63,8 +87,17 @@ const noComments: Rule = {
       Program(program) {
         const file = projectPath(context)
         const allowed = allowedCount(context.options, file)
-        const comments = context.sourceCode.getAllComments().filter((c) => !isToolDirective(c))
+        const { lines } = context.sourceCode
+        const remaining = context.sourceCode
+          .getAllComments()
+          .filter((c) => !isToolDirective(c) && !isUpstreamNote(c, lines))
+        const malformedUpstream = remaining.filter(isUpstreamAttempt)
+        const comments = remaining.filter((c) => !isUpstreamAttempt(c))
         const data = { file, allowed: String(allowed), count: String(comments.length) }
+
+        malformedUpstream.forEach((comment) =>
+          context.report({ loc: comment.loc, messageId: 'malformedUpstream', data }),
+        )
         const messageId = verdict(comments.length, allowed)
 
         if (messageId === 'staleBaseline') {
