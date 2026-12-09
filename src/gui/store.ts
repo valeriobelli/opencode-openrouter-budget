@@ -60,7 +60,7 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
 
   // An aborted call was superseded: it says nothing about the server.
   const markUnavailable = (client: Client, signal?: AbortSignal) => {
-    if (!isCurrent(client) || signal?.aborted === true) {
+    if (!isCurrent(client) || signal?.aborted) {
       return
     }
 

@@ -221,7 +221,7 @@ function creditsRow(wallet: WalletSnapshot): Row[] {
     ]
   }
 
-  if (wallet.creditsUnavailable === true) {
+  if (wallet.creditsUnavailable) {
     return [
       {
         label: 'Account credits',
@@ -293,7 +293,7 @@ function summaryLines(summary: SummaryResult, width: number): Line[] {
   const limits = limitRows(summary.wallet)
   const left = section('Spend', spend, labelWidth(spend), Number.POSITIVE_INFINITY)
   const room = width - Math.max(...left.map(widthOf)) - SECTION_GAP.length
-  const rigid = limits.filter((row) => row.prose !== true)
+  const rigid = limits.filter((row) => !row.prose)
   const rigidWidth = Math.max(
     ...section('Limits', rigid, labelWidth(limits), Number.POSITIVE_INFINITY).map(widthOf),
   )

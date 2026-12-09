@@ -199,7 +199,7 @@ export function walletDetailLines(wallet: WalletSnapshot | null): string[] {
   return [
     ...detailLine(keyUsageDetail(wallet)),
     ...detailLine(creditsDetail(wallet)),
-    ...detailLine(wallet.creditsUnavailable === true ? UNREADABLE_CREDITS : null),
+    ...detailLine(wallet.creditsUnavailable ? UNREADABLE_CREDITS : null),
     ...detailLine(wallet.reason, 'Note: '),
     `Fetched: ${clock(wallet.at)}`,
   ]

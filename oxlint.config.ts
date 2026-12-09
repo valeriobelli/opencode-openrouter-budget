@@ -54,7 +54,7 @@ export default defineConfig({
     'typescript/prefer-promise-reject-errors': 'error',
     'typescript/restrict-plus-operands': 'error',
     'typescript/return-await': ['error', 'error-handling-correctness-only'],
-    'typescript/strict-boolean-expressions': 'error',
+    'typescript/strict-boolean-expressions': ['error', { allowNullableBoolean: true }],
     'typescript/switch-exhaustiveness-check': 'error',
     'typescript/use-unknown-in-catch-callback-variable': 'error',
 
