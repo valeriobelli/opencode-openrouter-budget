@@ -1,4 +1,5 @@
 import { defineConfig } from 'oxlint'
+import commentBaseline from './lint/comment-baseline.json' with { type: 'json' }
 
 export default defineConfig({
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'node', 'promise', 'jsx-a11y'],
@@ -6,6 +7,7 @@ export default defineConfig({
     '@stylistic/eslint-plugin',
     'eslint-plugin-solid',
     { name: 'unicorn-js', specifier: 'eslint-plugin-unicorn' },
+    './lint/no-comments.ts',
   ],
   categories: {
     correctness: 'error',
@@ -94,6 +96,8 @@ export default defineConfig({
     'solid/self-closing-comp': 'error',
     'solid/style-prop': 'error',
     'solid/validate-jsx-nesting': 'error',
+
+    'local/no-comments': ['error', { baseline: commentBaseline }],
 
     '@stylistic/padding-line-between-statements': [
       'error',

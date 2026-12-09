@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
 
-# Least privilege by default; jobs opt in to what they need.
 permissions: {}
 
 concurrency:

@@ -1,4 +1,3 @@
-// @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
@@ -23,8 +22,6 @@ interface StoreState {
 
 type Mutate = (mutation: (draft: StoreState) => void) => void
 
-// Structural slice of the generated RPC client: enough for the dialog and
-// hydration paths, without threading SDK generics through module helpers.
 interface BudgetRpc {
   summary(input: { sessionID: string }): Promise<SummaryResult>
   wallet(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
@@ -68,9 +65,7 @@ async function fetchWallet(rpc: BudgetRpc, mutate: Mutate): Promise<void> {
     const result = await rpc.wallet({})
 
     applyWallet(mutate, result.wallet)
-  } catch {
-    // Server plugin may not be loaded (e.g. remote server). Sidebar stays quiet.
-  }
+  } catch {}
 }
 
 function createWalletSubscriber(rpc: BudgetRpc, mutate: Mutate): () => Promise<void> {
@@ -79,14 +74,10 @@ function createWalletSubscriber(rpc: BudgetRpc, mutate: Mutate): () => Promise<v
       const result = await rpc.wallet({})
 
       applyWallet(mutate, result.wallet)
-    } catch {
-      // Keep the last known snapshot.
-    }
+    } catch {}
   }
 }
 
-// After a TUI restart the memory store is empty even though the server has a
-// ledger. Pull it once per session so the sidebar is accurate immediately.
 function createHydrator(
   rpc: Pick<BudgetRpc, 'summary'>,
   mutate: Mutate,
@@ -108,7 +99,6 @@ function createHydrator(
         draft.sessions[sessionID] = session
       })
     } catch {
-      // Keep waiting for live events or the next open.
     } finally {
       hydrated.add(sessionID)
       hydrating.delete(sessionID)
@@ -143,8 +133,6 @@ function createRefresher(
   }
 }
 
-// Null when the summary cannot be loaded; the toast is the whole error report,
-// because the command runs the opener without awaiting it.
 async function getSummary(
   deps: { rpc: BudgetRpc; context: TuiContext },
   sessionID?: string,
@@ -184,7 +172,6 @@ function createDialogOpener(deps: { rpc: BudgetRpc; context: TuiContext }): () =
       ),
       () => {},
     )
-    // After show(): showing a dialog resets it to medium and not centred.
     deps.context.ui.dialog.set({ size: 'xlarge', centered: true })
   }
 }
@@ -236,12 +223,9 @@ function LastLine(props: { session: SessionTotals; fg: string }) {
   )
 }
 
-// OpenCode's own dialogs keep 3 columns of padding on each side.
 const DIALOG_PADDING = 3
-// OpenCode 2.4.1 `xlarge` dialog width, used only until the dialog measures itself.
 const XLARGE_WIDTH = 116
 
-// The slice of OpenTUI's ScrollBoxRenderable that the dialog drives.
 interface Scroller {
   scrollBy(delta: number): void
   scrollTo(position: number): void
@@ -294,8 +278,6 @@ function CostDialog(props: { summary: SummaryResult; onRefresh: () => void; onCl
   const height = () => listHeight(layout(), terminal().height)
   let list: Scroller | undefined
 
-  // Lives and dies with this dialog. OpenCode switches to its `modal` input
-  // mode while a dialog is open, and a layer without a mode only runs in `base`.
   context.keymap.layer(() => ({
     mode: 'modal',
     commands: [

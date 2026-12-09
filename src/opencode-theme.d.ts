@@ -1,4 +1,3 @@
-// @opencode/plugin/tui imports ResolvedTheme from its optional @opencode/theme peer.
 declare module '@opencode/theme/tui' {
   export interface ResolvedTheme {
     readonly text: {

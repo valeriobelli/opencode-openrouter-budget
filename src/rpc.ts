@@ -1,14 +1,6 @@
 import { Rpc } from '@opencode/plugin/rpc'
 import { Schema } from 'effect'
 
-// Schemas are the single source of truth: the RPC contract validates against
-// them and the exported types below are derived from them.
-//
-// Contract schemas are wrapped in Schema.toStandardSchemaV1: OpenCode's RPC
-// accepts Standard Schema v1 (or JSON Schema) for portable contracts, and the
-// facade preserves the full effect type so Rpc.Input/Output still resolve
-// through Schema.Top instead of collapsing to unknown.
-
 type DeepMutable<T> = T extends readonly (infer E)[]
   ? DeepMutable<E>[]
   : T extends object
@@ -45,7 +37,6 @@ export const CostEntrySchema = Schema.Struct({
   kind: Schema.String,
   model: Schema.NullOr(Schema.String),
   cost: Schema.NullOr(Schema.Number),
-  // Absent on entries stored before BYOK tracking; null means unknown.
   byokCost: Schema.optional(Schema.NullOr(Schema.Number)),
   promptTokens: Schema.NullOr(Schema.Number),
   completionTokens: Schema.NullOr(Schema.Number),
@@ -56,7 +47,6 @@ export const SessionLedgerSchema = Schema.Struct({
   sessionID: Schema.String,
   startedAt: Schema.Number,
   totalUSD: Schema.Number,
-  // Stored ledgers from before BYOK tracking lack these; loadLedger backfills them.
   byokUSD: Schema.optional(Schema.Number),
   unknownBYOK: Schema.optional(Schema.Number),
   entries: Schema.Array(CostEntrySchema),
@@ -100,7 +90,6 @@ const WalletUpdatedEvent = Schema.Struct({
   at: Schema.Number,
 })
 
-/** Shared contract between src/index.ts (server) and src/tui.tsx (CLI). */
 export const CostContract = Rpc.define({
   id: 'openrouter-budget',
   methods: {

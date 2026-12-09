@@ -115,8 +115,6 @@ function withByokTotals(ledger: Schema.Schema.Type<typeof SessionLedgerSchema>):
   const entries = ledger.entries.map((entry) => ({ ...entry }))
 
   if (ledger.byokUSD === undefined || ledger.unknownBYOK === undefined) {
-    // shortcut: a ledger saved before BYOK tracking counts its retained entries (max 1000) as
-    // unknown, so very long old sessions undercount; upgrade if exact counts matter.
     return {
       ...ledger,
       byokUSD: 0,
@@ -251,7 +249,6 @@ function keyInfoDataOf(value: unknown): KeyInfoData | null {
 }
 
 async function applyKeyInfoFallback(wallet: Wallet, key: string): Promise<void> {
-  // /api/v1/key unavailable — fall back to the legacy key endpoint.
   try {
     await applyLegacyKeyInfo(wallet, key)
   } catch (error) {
@@ -349,9 +346,7 @@ async function pollWallet(deps: ServerDeps, force = false): Promise<Wallet | nul
 
   try {
     await deps.storage.set('wallet', JSON.parse(JSON.stringify(walletCache)))
-  } catch {
-    // Non-fatal: memory cache still serves reads.
-  }
+  } catch {}
 
   console.log(describeWallet(walletCache))
   await deps.events.walletUpdated(walletCache.at)
@@ -444,7 +439,6 @@ async function consume(
   try {
     text = await new Response(clone).text()
   } catch {
-    // Aborted/interrupted requests carry no usage worth recording.
     return
   }
 
@@ -513,7 +507,6 @@ function onResponse(deps: ServerDeps, event: HttpResponseEvent): void {
     return
   }
 
-  // Replace first, parse second: the model stream is never at risk.
   event.response = new Response(split.main, {
     status: event.response.status,
     statusText: event.response.statusText,
