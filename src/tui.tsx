@@ -2,33 +2,22 @@
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { type Cell, type Line, keyRemaining, layoutDialog, listHeight } from './dialog-layout.ts'
-import { balance, money } from './format.ts'
+import {
+  globalBudgetLine,
+  keyBudgetLine,
+  lastCostDetail,
+  sessionLine,
+  splitLine,
+  totalsFromSummary,
+  type SessionTotals,
+} from './budget.ts'
+import { type Cell, type Line, layoutDialog, listHeight } from './dialog-layout.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from './rpc.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
 
-type SummaryEntry = SummaryResult['entries'][number]
-
-interface SessionSummary {
-  totalUSD: number
-  byokUSD: number
-  unknownBYOK: number
-  lastModel: string | null
-  lastCost: number | null
-  lastByokCost: number | null
-  requests: number
-}
-
-// totalUSD is what OpenRouter charged; byokUSD is what the provider charged on the user's own key.
-interface CostSplit {
-  totalUSD: number
-  byokUSD: number
-  unknownBYOK: number
-}
-
 interface StoreState {
-  sessions: Record<string, SessionSummary>
+  sessions: Record<string, SessionTotals>
   wallet: WalletSnapshot | null
 }
 
@@ -42,51 +31,14 @@ interface BudgetRpc {
   refresh(input: {}): Promise<{ wallet: WalletSnapshot | null }>
 }
 
-const sessionTotalLine = (split: CostSplit, requests: number) =>
-  `Session total ${money(split.totalUSD + split.byokUSD)} · ${requests} req`
-
-function splitLine(split: CostSplit): string {
-  const unknown = split.unknownBYOK > 0 ? ` (${split.unknownBYOK} unknown)` : ''
-
-  return `OpenRouter ${money(split.totalUSD)} + BYOK ${money(split.byokUSD)}${unknown}`
-}
-
-function lastLine(model: string, cost: number | null, byokCost: number | null): string {
-  if (typeof cost !== 'number') {
-    return `Last: ${model}`
-  }
-
-  if (typeof byokCost !== 'number') {
-    return `Last: ${model} · ${money(cost)} + BYOK unknown`
-  }
-
-  return `Last: ${model} · total ${money(cost + byokCost)}`
-}
-
-function keyBudgetLine(wallet: WalletSnapshot | null): string {
-  if (!wallet) {
-    return ''
-  }
-
-  const remaining = keyRemaining(wallet)
-
-  if (!remaining) {
-    return ''
-  }
-
-  const reset = wallet.keyLimitReset ? ` (${wallet.keyLimitReset})` : ''
-
-  return `${balance(remaining)} key left${reset}`
-}
-
-// Global account credits: shown only when the key can read them (e.g. the
-// workspace admin). Member keys get no data here and render nothing.
-function globalBudgetLine(wallet: WalletSnapshot | null): string | null {
-  if (typeof wallet?.creditsRemaining !== 'number') {
+function lastRequestLine(session: SessionTotals): string | null {
+  if (session.lastModel === null) {
     return null
   }
 
-  return `Global: ${balance(wallet.creditsRemaining)} left`
+  const detail = lastCostDetail(session.lastCost, session.lastByokCost)
+
+  return detail ? `Last: ${session.lastModel} · ${detail}` : `Last: ${session.lastModel}`
 }
 
 function applySpendUpdate(mutate: Mutate, data: UpdatedEvent): void {
@@ -132,28 +84,8 @@ function createWalletSubscriber(rpc: BudgetRpc, mutate: Mutate): () => Promise<v
   }
 }
 
-function lastFields(last: SummaryEntry | undefined) {
-  if (!last) {
-    return { lastModel: null, lastCost: null, lastByokCost: null }
-  }
-
-  return { lastModel: last.model, lastCost: last.cost, lastByokCost: last.byokCost ?? null }
-}
-
 // After a TUI restart the memory store is empty even though the server has a
 // ledger. Pull it once per session so the sidebar is accurate immediately.
-function summaryToSession(summary: SummaryResult): SessionSummary {
-  const { session } = summary
-
-  return {
-    totalUSD: session.totalUSD,
-    byokUSD: session.byokUSD,
-    unknownBYOK: session.unknownBYOK,
-    ...lastFields(summary.entries.at(-1)),
-    requests: session.requests,
-  }
-}
-
 function createHydrator(
   rpc: Pick<BudgetRpc, 'summary'>,
   mutate: Mutate,
@@ -175,7 +107,7 @@ function createHydrator(
           return
         }
 
-        const session = summaryToSession(summary)
+        const session = totalsFromSummary(summary)
 
         mutate((draft) => {
           draft.sessions[sessionID] = session
@@ -253,16 +185,8 @@ function createDialogOpener(deps: { rpc: BudgetRpc; context: TuiContext }): () =
   }
 }
 
-function sessionLine(session: SessionSummary): string | null {
-  if (session.lastModel === null) {
-    return null
-  }
-
-  return lastLine(session.lastModel, session.lastCost, session.lastByokCost)
-}
-
 function SidebarBlock(props: {
-  session: SessionSummary | undefined
+  session: SessionTotals | undefined
   wallet: WalletSnapshot | null
 }) {
   const context = usePlugin()
@@ -281,15 +205,15 @@ function SidebarBlock(props: {
   )
 }
 
-function SessionLine(props: { session: SessionSummary | undefined; fg: string }) {
+function SessionLine(props: { session: SessionTotals | undefined; fg: string }) {
   if (!props.session) {
     return <text fg={props.fg}>waiting for first request…</text>
   }
 
-  return <text fg={props.fg}>{sessionTotalLine(props.session, props.session.requests)}</text>
+  return <text fg={props.fg}>{sessionLine(props.session)}</text>
 }
 
-function SessionDetails(props: { session: SessionSummary; fg: string }) {
+function SessionDetails(props: { session: SessionTotals; fg: string }) {
   return (
     <>
       <text fg={props.fg}>{splitLine(props.session)}</text>
@@ -298,8 +222,8 @@ function SessionDetails(props: { session: SessionSummary; fg: string }) {
   )
 }
 
-function LastLine(props: { session: SessionSummary; fg: string }) {
-  const line = sessionLine(props.session)
+function LastLine(props: { session: SessionTotals; fg: string }) {
+  const line = lastRequestLine(props.session)
 
   return line ? <text fg={props.fg}>{line}</text> : null
 }

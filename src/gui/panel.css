@@ -1,0 +1,115 @@
+/* Scoped to .orb-panel so local scale tokens never leak into the host document. */
+.orb-panel {
+  --orb-space-1: 2px;
+  --orb-space-2: 4px;
+  --orb-space-3: 8px;
+  --orb-space-4: 12px;
+  --orb-radius-sm: 2px;
+  --orb-text-sm: 13px;
+
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--orb-space-4);
+  color: var(--text-base);
+  font-size: var(--orb-text-sm);
+}
+
+.orb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--orb-space-3);
+}
+
+.orb-stack[data-gap='1'] {
+  gap: var(--orb-space-1);
+}
+
+.orb-stack[data-gap='2'] {
+  gap: var(--orb-space-2);
+}
+
+.orb-stack[data-gap='4'] {
+  gap: var(--orb-space-4);
+}
+
+.orb-stack[data-align='start'] {
+  align-items: flex-start;
+}
+
+.orb-row {
+  display: flex;
+  align-items: center;
+  gap: var(--orb-space-3);
+}
+
+.orb-row[data-justify='between'] {
+  justify-content: space-between;
+}
+
+.orb-strong {
+  color: var(--text-strong);
+  font-weight: 500;
+}
+
+.orb-weak {
+  color: var(--text-weak);
+}
+
+.orb-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.orb-truncate {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orb-section {
+  padding-top: var(--orb-space-4);
+  border-top: 1px solid var(--border-weak-base);
+}
+
+.orb-entry {
+  padding: var(--orb-space-2) 0;
+}
+
+.orb-bar {
+  height: var(--orb-space-2);
+  overflow: hidden;
+  border-radius: var(--orb-radius-sm);
+  background: var(--surface-raised-base);
+}
+
+.orb-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--icon-success-base);
+}
+
+.orb-bar[data-tone='warning'] > span {
+  background: var(--icon-warning-base);
+}
+
+.orb-bar[data-tone='danger'] > span {
+  background: var(--icon-critical-base);
+}
+
+.orb-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: var(--orb-radius-sm);
+  background: none;
+  color: var(--text-weak);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.orb-link:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: var(--orb-space-1);
+}
