@@ -6,7 +6,7 @@ import {
   type MountedSession,
   type PanelTab,
 } from '@opencode/plugin/gui'
-import { createSignal, For, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import {
   ACTIVITY_URL,
   budgetTone,
@@ -79,7 +79,6 @@ function BudgetSection(props: { wallet: WalletSnapshot | null }) {
 }
 
 function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
-  const ui = props.deps.ui
   const model = () => `${props.entry.model ?? 'unknown'} · ${props.entry.kind}`
   const byok = () => entryByok(props.entry)
 
@@ -92,9 +91,9 @@ function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
           fallback={<span class="orb-truncate">{model()}</span>}
         >
           {(id) => (
-            <ui.Tooltip value={id()}>
+            <props.deps.ui.Tooltip value={id()}>
               <span class="orb-truncate">{model()}</span>
-            </ui.Tooltip>
+            </props.deps.ui.Tooltip>
           )}
         </Show>
         <span class="orb-num">{entryCost(props.entry)}</span>
@@ -108,22 +107,21 @@ function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
 }
 
 function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[]; total: number }) {
-  const ctx = props.deps.ctx
   // The server sends only the newest entries of a long session.
   const heading = () =>
     props.entries.length < props.total
-      ? ctx.t('panel.requestsShown', {
+      ? props.deps.ctx.t('panel.requestsShown', {
           shown: count(props.entries.length),
           total: count(props.total),
         })
-      : ctx.t('panel.requests')
+      : props.deps.ctx.t('panel.requests')
 
   return (
     <section class="orb-section orb-stack" data-gap="2">
       <div class="orb-strong">{heading()}</div>
       <Show
         when={props.entries.length}
-        fallback={<div class="orb-weak">{ctx.t('panel.empty')}</div>}
+        fallback={<div class="orb-weak">{props.deps.ctx.t('panel.empty')}</div>}
       >
         <For each={props.entries.toReversed()}>
           {(entry) => <EntryRow deps={props.deps} entry={entry} />}
@@ -134,43 +132,46 @@ function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[]; tot
 }
 
 function Unavailable(props: { deps: ViewDeps; onRetry: () => void }) {
-  const { ctx, ui } = props.deps
-
   return (
     <div class="orb-stack" data-align="start">
-      <div>{ctx.t('panel.unavailable')}</div>
-      <ui.Button variant="neutral" size="small" icon="refresh" onClick={props.onRetry}>
-        {ctx.t('panel.retry')}
-      </ui.Button>
+      <div>{props.deps.ctx.t('panel.unavailable')}</div>
+      <props.deps.ui.Button variant="neutral" size="small" icon="refresh" onClick={props.onRetry}>
+        {props.deps.ctx.t('panel.retry')}
+      </props.deps.ui.Button>
     </div>
   )
 }
 
 function SessionView(props: { deps: ViewDeps; sessionID: string }) {
-  const { ctx, store, ui } = props.deps
   const [version, setVersion] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
   const bump = () => setVersion((value) => value + 1)
 
   // Events carry totals only: re-pull the entries when this session changes.
-  onCleanup(
-    store.onUpdated((event) => {
-      if (event.sessionID === props.sessionID) {
+  createEffect(() => {
+    const sessionID = props.sessionID
+
+    onCleanup(
+      props.deps.store.onUpdated((event) => {
+        if (event.sessionID !== sessionID) {
+          return
+        }
+
         bump()
-      }
-    }),
-  )
+      }),
+    )
+  })
 
   const summary = createLatest(
-    () => `${store.clientGeneration()}\n${version()}`,
-    (_, signal) => store.summary(props.sessionID, signal),
+    () => `${props.deps.store.clientGeneration()}\n${version()}`,
+    (_, signal) => props.deps.store.summary(props.sessionID, signal),
   )
 
   const refresh = async () => {
     setBusy(true)
 
     try {
-      await refreshWithToast(ctx, store)
+      await refreshWithToast(props.deps.ctx, props.deps.store)
     } finally {
       setBusy(false)
     }
@@ -181,10 +182,10 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
       <Show
         when={summary.latest}
         fallback={
-          summary.error ? (
+          summary.error !== undefined ? (
             <Unavailable deps={props.deps} onRetry={bump} />
           ) : (
-            <ui.Loader size="large" />
+            <props.deps.ui.Loader size="large" />
           )
         }
       >
@@ -195,25 +196,25 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
                 <div class="orb-strong orb-num">{sessionLine(result().session)}</div>
                 <div class="orb-weak orb-num">{splitLine(result().session)}</div>
               </div>
-              <ui.Tooltip value={ctx.t('wallet.refresh')}>
-                <ui.IconButton
+              <props.deps.ui.Tooltip value={props.deps.ctx.t('wallet.refresh')}>
+                <props.deps.ui.IconButton
                   icon="refresh"
-                  label={ctx.t('wallet.refresh')}
+                  label={props.deps.ctx.t('wallet.refresh')}
                   variant="ghost"
                   busy={busy()}
                   onClick={() => void refresh()}
                 />
-              </ui.Tooltip>
+              </props.deps.ui.Tooltip>
             </header>
-            <Show when={summary.error}>
+            <Show when={summary.error !== undefined}>
               <div class="orb-row" data-justify="between">
-                <span class="orb-weak">{ctx.t('panel.stale')}</span>
-                <ui.Button variant="ghost" size="small" icon="refresh" onClick={bump}>
-                  {ctx.t('panel.retry')}
-                </ui.Button>
+                <span class="orb-weak">{props.deps.ctx.t('panel.stale')}</span>
+                <props.deps.ui.Button variant="ghost" size="small" icon="refresh" onClick={bump}>
+                  {props.deps.ctx.t('panel.retry')}
+                </props.deps.ui.Button>
               </div>
             </Show>
-            <BudgetSection wallet={store.wallet() ?? result().wallet} />
+            <BudgetSection wallet={props.deps.store.wallet() ?? result().wallet} />
             <RequestsSection
               deps={props.deps}
               entries={result().entries}
@@ -222,9 +223,9 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
             <button
               type="button"
               class="orb-link"
-              onClick={() => ctx.system.openExternal(ACTIVITY_URL)}
+              onClick={() => props.deps.ctx.system.openExternal(ACTIVITY_URL)}
             >
-              {ctx.t('panel.activity')}
+              {props.deps.ctx.t('panel.activity')}
             </button>
           </>
         )}
@@ -236,13 +237,11 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
 // The render stays mounted across session switches: keying by id gives each
 // session its own owner, so one session's data never shows under another.
 function PanelView(props: { deps: ViewDeps; session: MountedSession }) {
-  const ctx = props.deps.ctx
-
   return (
     <div class="orb-panel orb-stack" data-gap="4">
       <Show
         when={props.session.server.builtin}
-        fallback={<div class="orb-weak">{ctx.t('panel.otherServer')}</div>}
+        fallback={<div class="orb-weak">{props.deps.ctx.t('panel.otherServer')}</div>}
       >
         <Show when={props.session.id} keyed>
           {(id) => <SessionView deps={props.deps} sessionID={id} />}

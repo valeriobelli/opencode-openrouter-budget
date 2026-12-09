@@ -30,7 +30,10 @@ const legacy = {
   ],
 }
 
-const store = new Map<string, unknown>([[`spend/${sessionID}`, legacy]])
+const store = new Map<string, unknown>([
+  [`spend/${sessionID}`, legacy],
+  ['wallet', 'corrupt'],
+])
 const waiting: Array<(event: UpdatedEvent) => void> = []
 let readSummary: SummaryMethod | undefined
 
@@ -44,9 +47,11 @@ const fakeCtx = {
       return {
         events: {
           emit: async (name: string, data: UpdatedEvent) => {
-            if (name === 'updated') {
-              waiting.shift()?.(data)
+            if (name !== 'updated') {
+              return
             }
+
+            waiting.shift()?.(data)
           },
         },
       }
@@ -66,7 +71,8 @@ const fakeCtx = {
   },
 }
 
-// Partial test stub for OpenCode's Context; setup only reads the four fields above.
+// Partial test stub for OpenCode's 25-domain Context; setup only reads the four fields above.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const cleanup = await plugin.setup(fakeCtx as unknown as SetupArg)
 
 const summary = () => {
@@ -89,8 +95,10 @@ async function capture(usage: Record<string, unknown>): Promise<UpdatedEvent> {
 }
 
 // A legacy ledger reports its old entries as unknown BYOK, never as a zero.
-const before = (await summary()).session
+const initialSummary = await summary()
+const before = initialSummary.session
 
+assert.notEqual(initialSummary.wallet, 'corrupt')
 assert.equal(before.totalUSD, 0.5)
 assert.equal(before.byokUSD, 0)
 assert.equal(before.unknownBYOK, 1)

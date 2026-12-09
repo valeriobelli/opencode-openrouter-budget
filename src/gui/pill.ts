@@ -11,6 +11,7 @@ import {
   effectiveLeft,
   effectiveTone,
   globalLeft,
+  hasText,
   keyLeft,
   keyTone,
   lastCostDetail,
@@ -28,7 +29,7 @@ interface PillDeps {
 }
 
 function lastRow(totals: SessionTotals | undefined): ComposerPillRow[] {
-  if (!totals?.lastModel) {
+  if (!totals || !hasText(totals.lastModel)) {
     return []
   }
 
@@ -99,7 +100,7 @@ function effectiveRow(wallet: WalletSnapshot | null): ComposerPillRow[] {
 function globalRow(wallet: WalletSnapshot | null): ComposerPillRow[] {
   const global = globalLeft(wallet)
 
-  return global ? [{ id: 'global', label: `Global ${global}`, icon: 'globe' }] : []
+  return global !== null ? [{ id: 'global', label: `Global ${global}`, icon: 'globe' }] : []
 }
 
 function actionRows(deps: PillDeps, session: MountedSession): ComposerPillRow[] {

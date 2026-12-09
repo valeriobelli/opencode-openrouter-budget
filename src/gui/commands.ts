@@ -16,13 +16,15 @@ export function addCommands(ctx: GuiContext): void {
     group: ctx.t('title'),
     keywords: 'openrouter budget cost spend credits',
     slash: { name: 'openrouter-budget' },
-    enabled: !!ctx.sessions.current(),
+    enabled: ctx.sessions.current() !== undefined,
     run: () => {
       const session = ctx.sessions.current()
 
-      if (session) {
-        ctx.layout.toggle(panelKey(ctx), session)
+      if (!session) {
+        return
       }
+
+      ctx.layout.toggle(panelKey(ctx), session)
     },
   }))
 
@@ -35,11 +37,13 @@ export function addCommands(ctx: GuiContext): void {
       title: ctx.t('command.show'),
       icon: ctx.icons.logo,
       keybind: `${ctx.id}.show`,
-      opened: !!session && ctx.layout.state(panelKey(ctx), session) !== 'closed',
+      opened: session !== undefined && ctx.layout.state(panelKey(ctx), session) !== 'closed',
       run: () => {
-        if (session) {
-          openPanel(ctx, session)
+        if (!session) {
+          return
         }
+
+        openPanel(ctx, session)
       },
     }
   })

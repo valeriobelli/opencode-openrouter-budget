@@ -32,11 +32,14 @@ const APP_RESOLVABLE_MODULES = new Set([...HOST_MODULES, 'electron', ...builtinM
 const isHostModule = (id: string): boolean =>
   id.startsWith('node:') || APP_RESOLVABLE_MODULES.has(id)
 
-const inert = (): unknown =>
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const inert = (): object =>
   new Proxy(function placeholder() {}, {
     get: (_target, key) => (key === Symbol.toPrimitive ? () => '' : inert()),
     apply: () => inert(),
-    construct: () => inert() as object,
+    construct: () => inert(),
   })
 
 function hostRequire(id: string): unknown {
@@ -52,18 +55,26 @@ function hostRequire(id: string): unknown {
 }
 
 const code = readFileSync(new URL('../dist/gui-experimental.cjs', import.meta.url), 'utf8')
-const module = { exports: {} as Record<string, unknown> }
+const cjsModule: { exports: Record<string, unknown> } = { exports: {} }
 
-compileFunction(code, ['module', 'exports', 'require'])(module, module.exports, hostRequire)
+Reflect.apply(compileFunction(code, ['module', 'exports', 'require']), undefined, [
+  cjsModule,
+  cjsModule.exports,
+  hostRequire,
+])
 
-const definition = (module.exports.default ?? module.exports) as {
-  setup?: unknown
-  icons?: Record<string, string>
-  i18n?: { en?: Record<string, string> }
-}
+const definition = cjsModule.exports.default ?? cjsModule.exports
 
+assert.ok(isRecord(definition), 'default export must be an object')
 assert.equal(typeof definition.setup, 'function', 'default export must have a window setup')
-assert.ok(definition.icons?.logo?.startsWith('<svg'), 'logo icon must be inlined SVG text')
-assert.equal(definition.i18n?.en?.title, 'OpenRouter')
+
+assert.ok(
+  isRecord(definition.icons) &&
+    typeof definition.icons.logo === 'string' &&
+    definition.icons.logo.startsWith('<svg'),
+  'logo icon must be inlined SVG text',
+)
+assert.ok(isRecord(definition.i18n) && isRecord(definition.i18n.en))
+assert.equal(definition.i18n.en.title, 'OpenRouter')
 
 console.log('gui bundle check passed')

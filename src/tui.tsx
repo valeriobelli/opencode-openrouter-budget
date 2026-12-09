@@ -1,7 +1,7 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
-import { For, Show, createMemo, createSignal } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 import {
   globalBudgetLine,
   keyBudgetLine,
@@ -27,8 +27,8 @@ type Mutate = (mutation: (draft: StoreState) => void) => void
 // hydration paths, without threading SDK generics through module helpers.
 interface BudgetRpc {
   summary(input: { sessionID: string }): Promise<SummaryResult>
-  wallet(input: {}): Promise<{ wallet: WalletSnapshot | null }>
-  refresh(input: {}): Promise<{ wallet: WalletSnapshot | null }>
+  wallet(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
+  refresh(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
 }
 
 function lastRequestLine(session: SessionTotals): string | null {
@@ -38,7 +38,9 @@ function lastRequestLine(session: SessionTotals): string | null {
 
   const detail = lastCostDetail(session.lastCost, session.lastByokCost)
 
-  return detail ? `Last: ${session.lastModel} · ${detail}` : `Last: ${session.lastModel}`
+  return detail !== undefined
+    ? `Last: ${session.lastModel} · ${detail}`
+    : `Last: ${session.lastModel}`
 }
 
 function applySpendUpdate(mutate: Mutate, data: UpdatedEvent): void {
@@ -61,15 +63,14 @@ function applyWallet(mutate: Mutate, wallet: WalletSnapshot | null): void {
   })
 }
 
-function fetchWallet(rpc: BudgetRpc, mutate: Mutate): Promise<void> {
-  return rpc
-    .wallet({})
-    .then((result) => {
-      applyWallet(mutate, result.wallet)
-    })
-    .catch(() => {
-      // Server plugin may not be loaded (e.g. remote server). Sidebar stays quiet.
-    })
+async function fetchWallet(rpc: BudgetRpc, mutate: Mutate): Promise<void> {
+  try {
+    const result = await rpc.wallet({})
+
+    applyWallet(mutate, result.wallet)
+  } catch {
+    // Server plugin may not be loaded (e.g. remote server). Sidebar stays quiet.
+  }
 }
 
 function createWalletSubscriber(rpc: BudgetRpc, mutate: Mutate): () => Promise<void> {
@@ -93,31 +94,34 @@ function createHydrator(
   const hydrated = new Set<string>()
   const hydrating = new Set<string>()
 
+  const loadSession = async (sessionID: string): Promise<void> => {
+    try {
+      const summary = await rpc.summary({ sessionID })
+
+      if (!summary.entries.length) {
+        return
+      }
+
+      const session = totalsFromSummary(summary)
+
+      mutate((draft) => {
+        draft.sessions[sessionID] = session
+      })
+    } catch {
+      // Keep waiting for live events or the next open.
+    } finally {
+      hydrated.add(sessionID)
+      hydrating.delete(sessionID)
+    }
+  }
+
   return (sessionID) => {
     if (!sessionID || hydrated.has(sessionID) || hydrating.has(sessionID)) {
       return
     }
 
     hydrating.add(sessionID)
-
-    void rpc
-      .summary({ sessionID })
-      .then((summary) => {
-        if (!summary.entries.length) {
-          return
-        }
-
-        const session = totalsFromSummary(summary)
-
-        mutate((draft) => {
-          draft.sessions[sessionID] = session
-        })
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        hydrated.add(sessionID)
-        hydrating.delete(sessionID)
-      })
+    void loadSession(sessionID)
   }
 }
 
@@ -190,27 +194,29 @@ function SidebarBlock(props: {
   wallet: WalletSnapshot | null
 }) {
   const context = usePlugin()
-  const fg = context.theme.text.base
-  const keyLine = keyBudgetLine(props.wallet)
-  const globalLine = globalBudgetLine(props.wallet)
+  const fg = () => context.theme.text.base
+  const keyLine = () => keyBudgetLine(props.wallet)
+  const globalLine = () => globalBudgetLine(props.wallet)
 
   return (
     <box>
-      <text fg={fg}>OpenRouter</text>
-      <SessionLine session={props.session} fg={fg} />
-      {props.session ? <SessionDetails session={props.session} fg={fg} /> : null}
-      {keyLine ? <text fg={fg}>{keyLine}</text> : null}
-      {globalLine ? <text fg={fg}>{globalLine}</text> : null}
+      <text fg={fg()}>OpenRouter</text>
+      <SessionLine session={props.session} fg={fg()} />
+      <Show when={props.session}>
+        {(session) => <SessionDetails session={session()} fg={fg()} />}
+      </Show>
+      <Show when={keyLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
+      <Show when={globalLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
     </box>
   )
 }
 
 function SessionLine(props: { session: SessionTotals | undefined; fg: string }) {
-  if (!props.session) {
-    return <text fg={props.fg}>waiting for first request…</text>
-  }
-
-  return <text fg={props.fg}>{sessionLine(props.session)}</text>
+  return (
+    <text fg={props.fg}>
+      {props.session ? sessionLine(props.session) : 'waiting for first request…'}
+    </text>
+  )
 }
 
 function SessionDetails(props: { session: SessionTotals; fg: string }) {
@@ -223,9 +229,11 @@ function SessionDetails(props: { session: SessionTotals; fg: string }) {
 }
 
 function LastLine(props: { session: SessionTotals; fg: string }) {
-  const line = lastRequestLine(props.session)
-
-  return line ? <text fg={props.fg}>{line}</text> : null
+  return (
+    <Show when={lastRequestLine(props.session)}>
+      {(line) => <text fg={props.fg}>{line()}</text>}
+    </Show>
+  )
 }
 
 // OpenCode's own dialogs keep 3 columns of padding on each side.
@@ -353,8 +361,8 @@ export default Plugin.define({
   setup(context) {
     const rpc = context.client.rpc(CostContract)
 
-    const [state, mutate] = context.storage.memory('openrouter-budget', {
-      initial: { sessions: {}, wallet: null } as StoreState,
+    const [state, mutate] = context.storage.memory<StoreState>('openrouter-budget', {
+      initial: { sessions: {}, wallet: null },
     })
 
     const hydrate = createHydrator(rpc, mutate)
@@ -363,24 +371,26 @@ export default Plugin.define({
 
     void fetchWallet(rpc, mutate)
 
+    const isOpenRouter = () => context.ui.model.current()?.providerID === 'openrouter'
+
     const stopSlot = context.ui.slot({
       append: 'sidebar.content',
-      render: ({ sessionID }) => {
-        // Reactive: follows the prompt's selected model, so switching providers
-        // shows/hides the block immediately.
-        const model = context.ui.model.current()
+      render: (props) => {
+        const session = () => state.sessions[props.sessionID]
 
-        if (model?.providerID !== 'openrouter') {
-          return <box />
-        }
+        createEffect(() => {
+          if (!isOpenRouter() || session()) {
+            return
+          }
 
-        const session = state.sessions[sessionID]
+          hydrate(props.sessionID)
+        })
 
-        if (!session) {
-          hydrate(sessionID)
-        }
-
-        return <SidebarBlock session={session} wallet={state.wallet} />
+        return (
+          <Show when={isOpenRouter()} fallback={<box />}>
+            <SidebarBlock session={session()} wallet={state.wallet} />
+          </Show>
+        )
       },
     })
 
