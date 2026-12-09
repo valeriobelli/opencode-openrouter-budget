@@ -6,4 +6,11 @@
   // them. Declaring them as entries keeps dead-code analysis honest.
   // package.json exports the built GUI bundle, so its source entry is declared here.
   "entry": ["server.ts", "tui.ts", "src/gui.tsx", "vite.config.ts"],
+  "rules": {
+    "css-broken-reference": "error",
+    "css-dead-surface": "error",
+    "css-duplicate-block": "error",
+    "css-selector-complexity": "error",
+    "css-token-drift": "error",
+  },
 }

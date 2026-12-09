@@ -49,7 +49,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "fallow": "fallow",
+    "fallow": "fallow --skip health && fallow health --css",
     "test": "pnpm run build && node --test --conditions=browser 'test/*.ts'",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
     "changeset": "changeset",
