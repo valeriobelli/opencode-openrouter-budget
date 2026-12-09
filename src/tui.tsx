@@ -46,10 +46,12 @@ function applySpendUpdate(mutate: Mutate, data: UpdatedEvent): void {
       totalUSD: data.totalUSD,
       byokUSD: data.byokUSD,
       unknownBYOK: data.unknownBYOK,
+      unknownBYOKLowerBound: data.unknownBYOKLowerBound,
       lastModel: data.lastModel,
       lastCost: data.lastCost,
       lastByokCost: data.lastByokCost,
       requests: data.requests,
+      requestsLowerBound: data.requestsLowerBound,
     }
   })
 }

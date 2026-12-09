@@ -1,4 +1,4 @@
-import { ACTIVITY_URL, byokCountedNote, keyRemaining } from './budget.ts'
+import { ACTIVITY_URL, atLeastMark, byokCountedNote, keyRemaining } from './budget.ts'
 import { balance, clock, count, money } from './format.ts'
 import type { SummaryResult, WalletSnapshot } from './rpc.ts'
 
@@ -151,14 +151,21 @@ const plural = (value: number, noun: string) => `${count(value)} ${noun}${value 
 
 function spendRows(session: SummaryResult['session']): Row[] {
   const unknown =
-    session.unknownBYOK > 0 ? [cell(`${count(session.unknownBYOK)} unknown`, 'warning')] : []
+    session.unknownBYOK > 0
+      ? [
+          cell(
+            `${atLeastMark(session.unknownBYOKLowerBound)}${count(session.unknownBYOK)} unknown`,
+            'warning',
+          ),
+        ]
+      : []
 
   return [
     {
       label: 'Session total',
       parts: [
         cell(money(session.totalUSD + session.byokUSD)),
-        cell(plural(session.requests, 'request')),
+        cell(`${atLeastMark(session.requestsLowerBound)}${plural(session.requests, 'request')}`),
       ],
     },
     { label: '  OpenRouter', parts: [cell(money(session.totalUSD))] },
@@ -486,8 +493,9 @@ function requestsHeading(summary: SummaryResult, width: number): Line {
     return fit([cell('Requests', 'heading')], width)
   }
 
-  const total = summary.session.requests
-  const shown = kept < total ? `${count(kept)} of ${count(total)} shown` : count(kept)
+  const { requests: total, requestsLowerBound } = summary.session
+  const totalText = `${atLeastMark(requestsLowerBound)}${count(total)}`
+  const shown = kept < total ? `${count(kept)} of ${totalText} shown` : count(kept)
 
   return fit([cell(`Requests · ${shown} · newest first`, 'heading')], width)
 }

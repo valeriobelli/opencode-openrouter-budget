@@ -13,25 +13,49 @@ type ResponseEvent = { sessionID: string; kind: string; response: Response }
 const sessionID = 'ses_ledger'
 
 // A ledger saved before BYOK tracking: no byokUSD / unknownBYOK, no byokCost on its entry.
+const legacyEntry = {
+  ts: 1,
+  kind: 'primary',
+  model: 'a/b',
+  cost: 0.5,
+  promptTokens: 1,
+  completionTokens: 1,
+  generationID: 'gen-0',
+}
 const legacy = {
   sessionID,
   startedAt: 1,
   totalUSD: 0.5,
-  entries: [
-    {
-      ts: 1,
-      kind: 'primary',
-      model: 'a/b',
-      cost: 0.5,
-      promptTokens: 1,
-      completionTokens: 1,
-      generationID: 'gen-0',
-    },
-  ],
+  entries: [legacyEntry],
 }
+const fullLedgerEntries = Array.from({ length: 1000 }, (_, index) => ({
+  ...legacyEntry,
+  ts: index,
+  generationID: `gen-${index}`,
+}))
+
+const fullLegacyID = 'ses_full_legacy'
+const fullByokID = 'ses_full_byok'
+const countedID = 'ses_counted'
 
 const store = new Map<string, unknown>([
   [`spend/${sessionID}`, legacy],
+  [`spend/${fullLegacyID}`, { ...legacy, sessionID: fullLegacyID, entries: fullLedgerEntries }],
+  [
+    `spend/${fullByokID}`,
+    { ...legacy, sessionID: fullByokID, byokUSD: 0, unknownBYOK: 7, entries: fullLedgerEntries },
+  ],
+  [
+    `spend/${countedID}`,
+    {
+      ...legacy,
+      sessionID: countedID,
+      byokUSD: 0,
+      unknownBYOK: 7,
+      requests: 1500,
+      entries: fullLedgerEntries,
+    },
+  ],
   ['wallet', 'corrupt'],
 ])
 const waiting: Array<(event: UpdatedEvent) => void> = []
@@ -82,18 +106,18 @@ const fakeCtx = {
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const cleanup = await plugin.setup(fakeCtx as unknown as SetupArg)
 
-const summary = () => {
+const summary = (id = sessionID) => {
   assert.ok(readSummary, 'expected summary RPC to be registered')
 
-  return readSummary({ sessionID })
+  return readSummary({ sessionID: id })
 }
 
-async function capture(usage: Record<string, unknown>): Promise<UpdatedEvent> {
+async function capture(usage: Record<string, unknown>, id = sessionID): Promise<UpdatedEvent> {
   const updated = new Promise<UpdatedEvent>((resolve) => waiting.push(resolve))
   const body = `data: ${JSON.stringify({ id: 'gen-x', model: 'openai/m', usage })}\n\ndata: [DONE]\n\n`
 
   onResponse({
-    sessionID,
+    sessionID: id,
     kind: 'primary',
     response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
   })
@@ -146,6 +170,44 @@ const after = (await summary()).session
 assert.equal(after.byokUSD, 0.25)
 assert.equal(after.unknownBYOK, 2)
 assert.equal(after.requests, 4)
+assert.equal(after.requestsLowerBound, false)
+assert.equal(after.unknownBYOKLowerBound, false)
+
+const fullLegacy = (await summary(fullLegacyID)).session
+
+assert.equal(fullLegacy.requests, 1000)
+assert.equal(fullLegacy.requestsLowerBound, true)
+assert.equal(fullLegacy.unknownBYOK, 1000)
+assert.equal(fullLegacy.unknownBYOKLowerBound, true)
+
+const fullByok = (await summary(fullByokID)).session
+
+assert.equal(fullByok.requests, 1000)
+assert.equal(fullByok.requestsLowerBound, true)
+assert.equal(fullByok.unknownBYOK, 7)
+assert.equal(fullByok.unknownBYOKLowerBound, false)
+
+const afterCap = await capture({ cost: 0.01, is_byok: false }, fullLegacyID)
+
+assert.equal(afterCap.requests, 1001)
+assert.equal(afterCap.requestsLowerBound, true)
+assert.equal(afterCap.unknownBYOKLowerBound, true)
+
+const reloadedFullLegacy = store.get(`spend/${fullLegacyID}`)
+
+assert.ok(
+  typeof reloadedFullLegacy === 'object' &&
+    reloadedFullLegacy !== null &&
+    'entries' in reloadedFullLegacy &&
+    Array.isArray(reloadedFullLegacy.entries),
+)
+assert.equal(reloadedFullLegacy.entries.length, 1000)
+
+const counted = await capture({ cost: 0.01, is_byok: false }, countedID)
+
+assert.equal(counted.requests, 1501)
+assert.equal(counted.requestsLowerBound, false)
+assert.equal(counted.unknownBYOK, 7)
 
 const saveAttempted = new Promise<void>((resolve) => {
   failingSave = resolve

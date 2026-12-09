@@ -30,7 +30,9 @@ Global: $392.08 left
   provider charged on your own key (`usage.cost_details.upstream_inference_cost`),
   counted only when OpenRouter flags the request as `is_byok`. Requests
   recorded before BYOK tracking, or without that flag, show as `unknown`
-  instead of being counted as zero.
+  instead of being counted as zero. A `≥` before a count (`≥1000 req`,
+  `≥1000 unknown`) means a session from an older version filled its
+  1000-request history, so the real count is at least that.
 - `Last` — the model the Auto Router actually picked for the last request,
   with what it cost in total
 - `key left` — the key's remaining budget and its reset period, from

@@ -11,13 +11,18 @@ export interface SessionTotals {
   readonly totalUSD: number
   readonly byokUSD: number
   readonly unknownBYOK: number
+  readonly unknownBYOKLowerBound?: boolean
   readonly lastModel: string | null
   readonly lastCost: number | null
   readonly lastByokCost: number | null
   readonly requests: number
+  readonly requestsLowerBound?: boolean
 }
 
-type Split = Pick<SessionTotals, 'totalUSD' | 'byokUSD' | 'unknownBYOK'>
+type Split = Pick<SessionTotals, 'totalUSD' | 'byokUSD' | 'unknownBYOK' | 'unknownBYOKLowerBound'>
+type RequestCount = Pick<SessionTotals, 'requests' | 'requestsLowerBound'>
+
+export const atLeastMark = (lowerBound: boolean | undefined) => (lowerBound ? '≥' : '')
 
 function lastFields(last: Entry | undefined) {
   if (!last) {
@@ -38,8 +43,10 @@ export function totalsFromSummary(summary: SummaryResult): SessionTotals {
     totalUSD: session.totalUSD,
     byokUSD: session.byokUSD,
     unknownBYOK: session.unknownBYOK,
+    unknownBYOKLowerBound: session.unknownBYOKLowerBound ?? false,
     ...lastFields(summary.entries.at(-1)),
     requests: session.requests,
+    requestsLowerBound: session.requestsLowerBound ?? false,
   }
 }
 
@@ -205,16 +212,22 @@ export function walletDetailLines(wallet: WalletSnapshot | null): string[] {
 const sessionTotal = (totals: Pick<SessionTotals, 'totalUSD' | 'byokUSD'>) =>
   money(totals.totalUSD + totals.byokUSD)
 
+const requestCount = (totals: RequestCount) =>
+  `${atLeastMark(totals.requestsLowerBound)}${totals.requests} req`
+
 export function pillLabel(totals: SessionTotals | undefined): string {
-  return totals ? `${sessionTotal(totals)} · ${totals.requests} req` : 'waiting…'
+  return totals ? `${sessionTotal(totals)} · ${requestCount(totals)}` : 'waiting…'
 }
 
-export function sessionLine(totals: Pick<SessionTotals, 'totalUSD' | 'byokUSD' | 'requests'>) {
-  return `Session total ${sessionTotal(totals)} · ${totals.requests} req`
+export function sessionLine(totals: Pick<SessionTotals, 'totalUSD' | 'byokUSD'> & RequestCount) {
+  return `Session total ${sessionTotal(totals)} · ${requestCount(totals)}`
 }
+
+export const unknownByokCount = (split: Split) =>
+  `${atLeastMark(split.unknownBYOKLowerBound)}${split.unknownBYOK} unknown`
 
 export function splitLine(split: Split): string {
-  const unknown = split.unknownBYOK > 0 ? ` (${split.unknownBYOK} unknown)` : ''
+  const unknown = split.unknownBYOK > 0 ? ` (${unknownByokCount(split)})` : ''
 
   return `OpenRouter ${money(split.totalUSD)} + BYOK ${money(split.byokUSD)}${unknown}`
 }

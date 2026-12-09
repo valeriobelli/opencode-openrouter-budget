@@ -104,30 +104,50 @@ function decodeLedger(loaded: unknown, sessionID: string): SessionLedger {
       totalUSD: 0,
       byokUSD: 0,
       unknownBYOK: 0,
+      unknownBYOKLowerBound: false,
+      requests: 0,
+      requestsLowerBound: false,
       entries: [],
     }
   }
 
-  return withByokTotals(decoded.success)
+  return withMigratedCounts(decoded.success)
 }
 
-function withByokTotals(ledger: Schema.Schema.Type<typeof SessionLedgerSchema>): SessionLedger {
-  const entries = ledger.entries.map((entry) => ({ ...entry }))
+type StoredLedger = Schema.Schema.Type<typeof SessionLedgerSchema>
 
+const keptEveryRequest = (ledger: StoredLedger) => ledger.entries.length < MAX_ENTRIES
+
+function byokTotalsOf(ledger: StoredLedger) {
   if (ledger.byokUSD === undefined || ledger.unknownBYOK === undefined) {
     return {
-      ...ledger,
       byokUSD: 0,
-      unknownBYOK: entries.length,
-      entries,
+      unknownBYOK: ledger.entries.length,
+      unknownBYOKLowerBound: !keptEveryRequest(ledger),
     }
   }
 
   return {
-    ...ledger,
     byokUSD: ledger.byokUSD,
     unknownBYOK: ledger.unknownBYOK,
-    entries,
+    unknownBYOKLowerBound: ledger.unknownBYOKLowerBound ?? false,
+  }
+}
+
+function requestCountOf(ledger: StoredLedger) {
+  if (ledger.requests === undefined) {
+    return { requests: ledger.entries.length, requestsLowerBound: !keptEveryRequest(ledger) }
+  }
+
+  return { requests: ledger.requests, requestsLowerBound: ledger.requestsLowerBound ?? false }
+}
+
+function withMigratedCounts(ledger: StoredLedger): SessionLedger {
+  return {
+    ...ledger,
+    ...byokTotalsOf(ledger),
+    ...requestCountOf(ledger),
+    entries: ledger.entries.map((entry) => ({ ...entry })),
   }
 }
 
@@ -379,7 +399,9 @@ async function summaryFor(deps: ServerDeps, sessionID: string) {
       totalUSD: ledger.totalUSD,
       byokUSD: ledger.byokUSD,
       unknownBYOK: ledger.unknownBYOK,
-      requests: ledger.entries.length,
+      unknownBYOKLowerBound: ledger.unknownBYOKLowerBound,
+      requests: ledger.requests,
+      requestsLowerBound: ledger.requestsLowerBound,
     },
     entries: ledger.entries.slice(-200),
     wallet: walletCache,
@@ -388,6 +410,7 @@ async function summaryFor(deps: ServerDeps, sessionID: string) {
 
 function recordEntry(ledger: SessionLedger, entry: CostEntry): void {
   ledger.entries.push(entry)
+  ledger.requests += 1
 
   if (ledger.entries.length > MAX_ENTRIES) {
     ledger.entries.splice(0, ledger.entries.length - MAX_ENTRIES)
@@ -466,7 +489,9 @@ async function consume(
       lastModel: entry.model,
       lastCost: entry.cost,
       lastByokCost: captured.byokCost,
-      requests: ledger.entries.length,
+      requests: ledger.requests,
+      requestsLowerBound: ledger.requestsLowerBound,
+      unknownBYOKLowerBound: ledger.unknownBYOKLowerBound,
     })
   } catch (error) {
     warn(`event emit failed: ${String(error)}`)

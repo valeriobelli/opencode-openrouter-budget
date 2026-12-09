@@ -17,6 +17,7 @@ import {
   lastCostDetail,
   pillLabel,
   splitLine,
+  unknownByokCount,
   type SessionTotals,
 } from '../budget.ts'
 import type { GuiContext } from './definition.ts'
@@ -56,7 +57,7 @@ function spendRow(totals: SessionTotals | undefined): ComposerPillRow[] {
       label: splitLine({ ...totals, unknownBYOK: 0 }),
       icon: 'split',
       tone: unknown ? 'warning' : undefined,
-      detail: unknown ? `${totals.unknownBYOK} unknown` : undefined,
+      detail: unknown ? unknownByokCount(totals) : undefined,
     },
   ]
 }

@@ -9,6 +9,7 @@ import {
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import {
   ACTIVITY_URL,
+  atLeastMark,
   budgetTone,
   byokCountedNote,
   effectiveBudgetLine,
@@ -106,12 +107,17 @@ function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
   )
 }
 
-function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[]; total: number }) {
+function RequestsSection(props: {
+  deps: ViewDeps
+  entries: readonly Entry[]
+  total: number
+  totalLowerBound: boolean | undefined
+}) {
   const heading = () =>
     props.entries.length < props.total
       ? props.deps.ctx.t('panel.requestsShown', {
           shown: count(props.entries.length),
-          total: count(props.total),
+          total: `${atLeastMark(props.totalLowerBound)}${count(props.total)}`,
         })
       : props.deps.ctx.t('panel.requests')
 
@@ -217,6 +223,7 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
               deps={props.deps}
               entries={result().entries}
               total={result().session.requests}
+              totalLowerBound={result().session.requestsLowerBound}
             />
             <button
               type="button"

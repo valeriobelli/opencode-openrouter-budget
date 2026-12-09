@@ -254,6 +254,27 @@ const partial = layoutDialog(summaryOf({ session: { ...summaryOf().session, requ
 
 assert.equal(text(partial.requestsHeading), 'Requests · 3 of 450 shown · newest first')
 
+const truncatedLegacy = layoutDialog(
+  summaryOf({
+    session: {
+      ...summaryOf().session,
+      requests: 1000,
+      requestsLowerBound: true,
+      unknownBYOK: 1000,
+      unknownBYOKLowerBound: true,
+    },
+  }),
+  { width: 54, now },
+)
+
+assert.equal(text(truncatedLegacy.requestsHeading), 'Requests · 3 of ≥1,000 shown · newest first')
+
+assert.deepEqual(truncatedLegacy.summary.map(text).slice(1, 4), [
+  'Session total       $4.0761 · ≥1,000 requests',
+  '  OpenRouter        $4.0761',
+  '  BYOK upstream     $0.0000 · ≥1,000 unknown',
+])
+
 // A very narrow dialog still keeps every line inside its width.
 const tiny = layoutDialog(summaryOf(), { width: 30, now })
 
