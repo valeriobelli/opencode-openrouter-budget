@@ -6,6 +6,7 @@ import type {
   UiTooltipProps,
 } from '@opencode/plugin/gui'
 
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/host-apis.ts#L2097 Ui components are methods, so bind them
 export function bindUi(ui: Ui) {
   return {
     Button: (props: UiButtonProps) => ui.Button(props),

@@ -172,6 +172,7 @@ function createDialogOpener(deps: { rpc: BudgetRpc; context: TuiContext }): () =
       ),
       () => {},
     )
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L477-L478 show() resets size and centring
     deps.context.ui.dialog.set({ size: 'xlarge', centered: true })
   }
 }
@@ -223,7 +224,9 @@ function LastLine(props: { session: SessionTotals; fg: string }) {
   )
 }
 
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L26 side padding of OpenCode's own dialogs
 const DIALOG_PADDING = 3
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L31 xlarge width, used until the dialog measures itself
 const XLARGE_WIDTH = 116
 
 interface Scroller {
@@ -279,6 +282,7 @@ function CostDialog(props: { summary: SummaryResult; onRefresh: () => void; onCl
   let list: Scroller | undefined
 
   context.keymap.layer(() => ({
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L390 an open dialog switches input to modal mode
     mode: 'modal',
     commands: [
       {

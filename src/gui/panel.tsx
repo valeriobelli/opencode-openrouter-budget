@@ -250,6 +250,7 @@ function PanelView(props: { deps: ViewDeps; session: MountedSession }) {
 export function addPanel(deps: ViewDeps): void {
   const { ctx } = deps
 
+  // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/registries.ts#L170 a new tab object makes the host render it again
   const tab: PanelTab = {
     id: PANEL_ID,
     get title() {
@@ -258,6 +259,7 @@ export function addPanel(deps: ViewDeps): void {
     closable: 'compact',
   }
 
+  // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/registries.ts#L1082 CSS joins the host document, so scope it to .orb-
   ctx.add(Style, css)
 
   ctx.add(Panel, {
