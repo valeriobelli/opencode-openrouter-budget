@@ -1,7 +1,7 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
-import { For, Show, createMemo, createSignal } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 import {
   globalBudgetLine,
   keyBudgetLine,
@@ -194,27 +194,29 @@ function SidebarBlock(props: {
   wallet: WalletSnapshot | null
 }) {
   const context = usePlugin()
-  const fg = context.theme.text.base
-  const keyLine = keyBudgetLine(props.wallet)
-  const globalLine = globalBudgetLine(props.wallet)
+  const fg = () => context.theme.text.base
+  const keyLine = () => keyBudgetLine(props.wallet)
+  const globalLine = () => globalBudgetLine(props.wallet)
 
   return (
     <box>
-      <text fg={fg}>OpenRouter</text>
-      <SessionLine session={props.session} fg={fg} />
-      {props.session ? <SessionDetails session={props.session} fg={fg} /> : null}
-      {keyLine ? <text fg={fg}>{keyLine}</text> : null}
-      {globalLine !== null ? <text fg={fg}>{globalLine}</text> : null}
+      <text fg={fg()}>OpenRouter</text>
+      <SessionLine session={props.session} fg={fg()} />
+      <Show when={props.session}>
+        {(session) => <SessionDetails session={session()} fg={fg()} />}
+      </Show>
+      <Show when={keyLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
+      <Show when={globalLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
     </box>
   )
 }
 
 function SessionLine(props: { session: SessionTotals | undefined; fg: string }) {
-  if (!props.session) {
-    return <text fg={props.fg}>waiting for first request…</text>
-  }
-
-  return <text fg={props.fg}>{sessionLine(props.session)}</text>
+  return (
+    <text fg={props.fg}>
+      {props.session ? sessionLine(props.session) : 'waiting for first request…'}
+    </text>
+  )
 }
 
 function SessionDetails(props: { session: SessionTotals; fg: string }) {
@@ -227,9 +229,11 @@ function SessionDetails(props: { session: SessionTotals; fg: string }) {
 }
 
 function LastLine(props: { session: SessionTotals; fg: string }) {
-  const line = lastRequestLine(props.session)
-
-  return line !== null ? <text fg={props.fg}>{line}</text> : null
+  return (
+    <Show when={lastRequestLine(props.session)}>
+      {(line) => <text fg={props.fg}>{line()}</text>}
+    </Show>
+  )
 }
 
 // OpenCode's own dialogs keep 3 columns of padding on each side.
@@ -367,24 +371,26 @@ export default Plugin.define({
 
     void fetchWallet(rpc, mutate)
 
+    const isOpenRouter = () => context.ui.model.current()?.providerID === 'openrouter'
+
     const stopSlot = context.ui.slot({
       append: 'sidebar.content',
-      render: ({ sessionID }) => {
-        // Reactive: follows the prompt's selected model, so switching providers
-        // shows/hides the block immediately.
-        const model = context.ui.model.current()
+      render: (props) => {
+        const session = () => state.sessions[props.sessionID]
 
-        if (model?.providerID !== 'openrouter') {
-          return <box />
-        }
+        createEffect(() => {
+          if (!isOpenRouter() || session()) {
+            return
+          }
 
-        const session = state.sessions[sessionID]
+          hydrate(props.sessionID)
+        })
 
-        if (!session) {
-          hydrate(sessionID)
-        }
-
-        return <SidebarBlock session={session} wallet={state.wallet} />
+        return (
+          <Show when={isOpenRouter()} fallback={<box />}>
+            <SidebarBlock session={session()} wallet={state.wallet} />
+          </Show>
+        )
       },
     })
 
