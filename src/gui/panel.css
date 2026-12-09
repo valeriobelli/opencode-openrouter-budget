@@ -1,19 +1,49 @@
+/* Scoped to .orb-panel so local scale tokens never leak into the host document. */
 .orb-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  --orb-space-1: 2px;
+  --orb-space-2: 4px;
+  --orb-space-3: 8px;
+  --orb-space-4: 12px;
+  --orb-radius-sm: 2px;
+  --orb-text-sm: 13px;
+
   height: 100%;
   overflow-y: auto;
-  padding: 12px;
+  padding: var(--orb-space-4);
   color: var(--text-base);
-  font-size: 13px;
+  font-size: var(--orb-text-sm);
 }
 
-.orb-header {
+.orb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--orb-space-3);
+}
+
+.orb-stack[data-gap='1'] {
+  gap: var(--orb-space-1);
+}
+
+.orb-stack[data-gap='2'] {
+  gap: var(--orb-space-2);
+}
+
+.orb-stack[data-gap='4'] {
+  gap: var(--orb-space-4);
+}
+
+.orb-stack[data-align='start'] {
+  align-items: flex-start;
+}
+
+.orb-row {
   display: flex;
   align-items: center;
+  gap: var(--orb-space-3);
+}
+
+.orb-row[data-justify='between'] {
   justify-content: space-between;
-  gap: 8px;
 }
 
 .orb-strong {
@@ -25,32 +55,31 @@
   color: var(--text-weak);
 }
 
-.orb-unavailable {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+.orb-num {
+  font-variant-numeric: tabular-nums;
 }
 
-.orb-stale {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.orb-truncate {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .orb-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 12px;
+  padding-top: var(--orb-space-4);
   border-top: 1px solid var(--border-weak-base);
 }
 
+.orb-entry {
+  padding: var(--orb-space-2) 0;
+}
+
 .orb-bar {
-  height: 4px;
+  height: var(--orb-space-2);
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--orb-radius-sm);
   background: var(--surface-raised-base);
 }
 
@@ -68,36 +97,19 @@
   background: var(--icon-critical-base);
 }
 
-.orb-entry {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px 0;
-}
-
-.orb-entry-top {
-  display: flex;
-  gap: 8px;
-}
-
-.orb-model {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.orb-num {
-  font-variant-numeric: tabular-nums;
-}
-
 .orb-link {
   align-self: flex-start;
   padding: 0;
   border: 0;
+  border-radius: var(--orb-radius-sm);
   background: none;
   color: var(--text-weak);
   cursor: pointer;
   font: inherit;
   text-decoration: underline;
+}
+
+.orb-link:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: var(--orb-space-1);
 }

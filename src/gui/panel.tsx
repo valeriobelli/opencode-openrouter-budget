@@ -43,7 +43,7 @@ function BudgetSection(props: { wallet: WalletSnapshot | null }) {
   const share = () => tightestBudgetShare(props.wallet)
 
   return (
-    <section class="orb-section">
+    <section class="orb-section orb-stack" data-gap="2">
       <Show when={keyBudgetLine(props.wallet)}>
         {(line) => (
           <div class="orb-num">
@@ -84,13 +84,16 @@ function EntryRow(props: { deps: ViewDeps; entry: Entry }) {
   const byok = () => entryByok(props.entry)
 
   return (
-    <div class="orb-entry">
-      <div class="orb-entry-top">
+    <div class="orb-entry orb-stack" data-gap="1">
+      <div class="orb-row">
         <span class="orb-weak orb-num">{clock(props.entry.ts)}</span>
-        <Show when={props.entry.generationID} fallback={<span class="orb-model">{model()}</span>}>
+        <Show
+          when={props.entry.generationID}
+          fallback={<span class="orb-truncate">{model()}</span>}
+        >
           {(id) => (
             <ui.Tooltip value={id()}>
-              <span class="orb-model">{model()}</span>
+              <span class="orb-truncate">{model()}</span>
             </ui.Tooltip>
           )}
         </Show>
@@ -116,7 +119,7 @@ function RequestsSection(props: { deps: ViewDeps; entries: readonly Entry[]; tot
       : ctx.t('panel.requests')
 
   return (
-    <section class="orb-section">
+    <section class="orb-section orb-stack" data-gap="2">
       <div class="orb-strong">{heading()}</div>
       <Show
         when={props.entries.length}
@@ -134,7 +137,7 @@ function Unavailable(props: { deps: ViewDeps; onRetry: () => void }) {
   const { ctx, ui } = props.deps
 
   return (
-    <div class="orb-unavailable">
+    <div class="orb-stack" data-align="start">
       <div>{ctx.t('panel.unavailable')}</div>
       <ui.Button variant="neutral" size="small" icon="refresh" onClick={props.onRetry}>
         {ctx.t('panel.retry')}
@@ -187,7 +190,7 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
       >
         {(result) => (
           <>
-            <header class="orb-header">
+            <header class="orb-row" data-justify="between">
               <div>
                 <div class="orb-strong orb-num">{sessionLine(result().session)}</div>
                 <div class="orb-weak orb-num">{splitLine(result().session)}</div>
@@ -203,7 +206,7 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
               </ui.Tooltip>
             </header>
             <Show when={summary.error}>
-              <div class="orb-stale">
+              <div class="orb-row" data-justify="between">
                 <span class="orb-weak">{ctx.t('panel.stale')}</span>
                 <ui.Button variant="ghost" size="small" icon="refresh" onClick={bump}>
                   {ctx.t('panel.retry')}
@@ -236,7 +239,7 @@ function PanelView(props: { deps: ViewDeps; session: MountedSession }) {
   const ctx = props.deps.ctx
 
   return (
-    <div class="orb-panel">
+    <div class="orb-panel orb-stack" data-gap="4">
       <Show
         when={props.session.server.builtin}
         fallback={<div class="orb-weak">{ctx.t('panel.otherServer')}</div>}
