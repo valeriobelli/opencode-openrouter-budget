@@ -346,7 +346,9 @@ async function pollWallet(deps: ServerDeps, force = false): Promise<Wallet | nul
 
   try {
     await deps.storage.set('wallet', JSON.parse(JSON.stringify(walletCache)))
-  } catch {}
+  } catch (error) {
+    warn(`wallet write failed: ${String(error)}`)
+  }
 
   console.log(describeWallet(walletCache))
   await deps.events.walletUpdated(walletCache.at)
@@ -532,11 +534,27 @@ function decodeWallet(loaded: unknown): Wallet | null {
 }
 
 async function loadWallet(storage: Storage): Promise<Wallet | null> {
+  let stored: unknown
+
   try {
-    return decodeWallet(await storage.get('wallet'))
-  } catch {
+    stored = await storage.get('wallet')
+  } catch (error) {
+    warn(`wallet read failed: ${String(error)}`)
+
     return null
   }
+
+  if (stored === undefined || stored === null) {
+    return null
+  }
+
+  const wallet = decodeWallet(stored)
+
+  if (!wallet) {
+    warn('stored wallet does not match WalletSchema; ignoring it')
+  }
+
+  return wallet
 }
 
 export default Plugin.define({

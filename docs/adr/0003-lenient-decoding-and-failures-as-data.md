@@ -24,4 +24,4 @@ The wallet snapshot combines three OpenRouter endpoints: `GET /api/v1/key`, the 
 
 - A change in OpenRouter's response shape makes the wallet show less data. It does not make the plugin fail.
 - What the wallet shows in each case is in `openspec/specs/wallet/spec.md`.
-- Some failures leave no trace at all; issue #17 tracks them.
+- How failed wallet storage and failed TUI wallet loads are reported is also in `openspec/specs/wallet/spec.md`.
