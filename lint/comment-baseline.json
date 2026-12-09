@@ -1,0 +1,7 @@
+{
+  "test/decode.check.ts": 6,
+  "test/dialog-layout.check.ts": 15,
+  "test/gui-bundle.check.ts": 7,
+  "test/ledger.check.ts": 7,
+  "test/parse.check.ts": 10
+}
