@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
+import { test } from 'node:test'
 import plugin from '../src/index.ts'
 import type { SummaryResult, UpdatedEvent } from '../src/rpc.ts'
 
-// Never reach the network or use a real key from a test.
 delete process.env.OPENROUTER_API_KEY
 globalThis.fetch = () => Promise.reject(new Error('no network in tests'))
 
@@ -12,7 +12,6 @@ type ResponseEvent = { sessionID: string; kind: string; response: Response }
 
 const sessionID = 'ses_ledger'
 
-// A ledger saved before BYOK tracking: no byokUSD / unknownBYOK, no byokCost on its entry.
 const legacy = {
   sessionID,
   startedAt: 1,
@@ -93,54 +92,57 @@ async function capture(usage: Record<string, unknown>): Promise<UpdatedEvent> {
   return updated
 }
 
-// A legacy ledger reports its old entries as unknown BYOK, never as a zero.
-const initialSummary = await summary()
-const before = initialSummary.session
+await test('a ledger saved before BYOK tracking reports its old entries as unknown BYOK, never as zero', async () => {
+  const initialSummary = await summary()
+  const before = initialSummary.session
 
-assert.notEqual(initialSummary.wallet, 'corrupt')
-assert.equal(before.totalUSD, 0.5)
-assert.equal(before.byokUSD, 0)
-assert.equal(before.unknownBYOK, 1)
-
-// BYOK request: OpenRouter's cost stays 0, the upstream cost is added separately.
-const byok = await capture({
-  cost: 0,
-  is_byok: true,
-  cost_details: { upstream_inference_cost: 0.25 },
+  assert.notEqual(initialSummary.wallet, 'corrupt')
+  assert.equal(before.totalUSD, 0.5)
+  assert.equal(before.byokUSD, 0)
+  assert.equal(before.unknownBYOK, 1)
 })
 
-assert.equal(byok.totalUSD, 0.5)
-assert.equal(byok.byokUSD, 0.25)
-assert.equal(byok.unknownBYOK, 1)
-assert.equal(byok.lastByokCost, 0.25)
+await test("a BYOK request keeps OpenRouter's cost at 0 and adds the upstream cost separately", async () => {
+  const byok = await capture({
+    cost: 0,
+    is_byok: true,
+    cost_details: { upstream_inference_cost: 0.25 },
+  })
 
-// Non-BYOK request: its upstream figure is already inside cost, so BYOK stays put.
-const plain = await capture({
-  cost: 0.01,
-  is_byok: false,
-  cost_details: { upstream_inference_cost: 0.009 },
+  assert.equal(byok.totalUSD, 0.5)
+  assert.equal(byok.byokUSD, 0.25)
+  assert.equal(byok.unknownBYOK, 1)
+  assert.equal(byok.lastByokCost, 0.25)
 })
 
-assert.equal(plain.totalUSD, 0.51)
-assert.equal(plain.byokUSD, 0.25)
-assert.equal(plain.unknownBYOK, 1)
-assert.equal(plain.lastByokCost, 0)
+await test('a non-BYOK request leaves BYOK alone, since its upstream figure is already inside cost', async () => {
+  const plain = await capture({
+    cost: 0.01,
+    is_byok: false,
+    cost_details: { upstream_inference_cost: 0.009 },
+  })
 
-// No is_byok in the usage: unknown, counted separately.
-const unknown = await capture({ cost: 0.01 })
+  assert.equal(plain.totalUSD, 0.51)
+  assert.equal(plain.byokUSD, 0.25)
+  assert.equal(plain.unknownBYOK, 1)
+  assert.equal(plain.lastByokCost, 0)
+})
 
-assert.equal(unknown.unknownBYOK, 2)
-assert.equal(unknown.lastByokCost, null)
+await test('usage without is_byok is counted separately as unknown BYOK', async () => {
+  const unknown = await capture({ cost: 0.01 })
 
-// The stored ledger carries the totals, so a restart reads the same numbers.
-const after = (await summary()).session
+  assert.equal(unknown.unknownBYOK, 2)
+  assert.equal(unknown.lastByokCost, null)
+})
 
-assert.equal(after.byokUSD, 0.25)
-assert.equal(after.unknownBYOK, 2)
-assert.equal(after.requests, 4)
+await test('the stored ledger carries the totals, so a restart reads the same numbers', async () => {
+  const after = (await summary()).session
+
+  assert.equal(after.byokUSD, 0.25)
+  assert.equal(after.unknownBYOK, 2)
+  assert.equal(after.requests, 4)
+})
 
 if (typeof cleanup === 'function') {
   await cleanup()
 }
-
-console.log('ledger tests passed')
