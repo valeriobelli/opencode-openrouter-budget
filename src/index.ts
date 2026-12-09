@@ -195,11 +195,13 @@ async function fetchJSON(url: string, key: string): Promise<unknown> {
 async function applyLegacyKeyInfo(wallet: Wallet, key: string): Promise<void> {
   const auth = decodeLegacyAuthKey(await fetchJSON(LEGACY_KEY_URL, key))
 
-  if (auth?.data) {
-    wallet.label = auth.data.label
-    wallet.keyUsage = auth.data.usage
-    wallet.keyLimit = auth.data.limit ?? null
+  if (!auth?.data) {
+    return
   }
+
+  wallet.label = auth.data.label
+  wallet.keyUsage = auth.data.usage
+  wallet.keyLimit = auth.data.limit ?? null
 }
 
 interface KeyInfoData {
@@ -287,9 +289,11 @@ function assignCredits(credits: ReturnType<typeof decodeCredits>, wallet: Wallet
 
   const remaining = remainingOf(wallet.creditsTotal, wallet.creditsUsage)
 
-  if (remaining !== null) {
-    wallet.creditsRemaining = remaining
+  if (remaining === null) {
+    return
   }
+
+  wallet.creditsRemaining = remaining
 }
 
 async function applyCredits(wallet: Wallet, key: string): Promise<void> {

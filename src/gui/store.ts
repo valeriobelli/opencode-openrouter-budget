@@ -51,24 +51,30 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
         () => ({ unavailable: true }),
       )
 
-    if (isLatestWallet(client, version)) {
-      setState(next)
+    if (!isLatestWallet(client, version)) {
+      return
     }
+
+    setState(next)
   }
 
   // An aborted call was superseded: it says nothing about the server.
   const markUnavailable = (client: Client, signal?: AbortSignal) => {
-    if (isCurrent(client) && signal?.aborted !== true) {
-      setState('unavailable', true)
+    if (!isCurrent(client) || signal?.aborted === true) {
+      return
     }
+
+    setState('unavailable', true)
   }
 
   const applySummary = (sessionID: string, result: SummaryResult) => {
     setState('unavailable', false)
 
-    if (shouldHydrate(state.sessions[sessionID], result)) {
-      setState('sessions', sessionID, totalsFromSummary(result))
+    if (!shouldHydrate(state.sessions[sessionID], result)) {
+      return
     }
+
+    setState('sessions', sessionID, totalsFromSummary(result))
   }
 
   const summary = async (sessionID: string, signal?: AbortSignal): Promise<SummaryResult> => {
@@ -129,9 +135,11 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
         hydrated.add(sessionID)
 
         void summary(sessionID).catch(() => {
-          if (isCurrent(client)) {
-            hydrated.delete(sessionID)
+          if (!isCurrent(client)) {
+            return
           }
+
+          hydrated.delete(sessionID)
         })
       }
 

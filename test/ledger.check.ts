@@ -47,9 +47,11 @@ const fakeCtx = {
       return {
         events: {
           emit: async (name: string, data: UpdatedEvent) => {
-            if (name === 'updated') {
-              waiting.shift()?.(data)
+            if (name !== 'updated') {
+              return
             }
+
+            waiting.shift()?.(data)
           },
         },
       }

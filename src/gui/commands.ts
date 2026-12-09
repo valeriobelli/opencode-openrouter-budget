@@ -20,9 +20,11 @@ export function addCommands(ctx: GuiContext): void {
     run: () => {
       const session = ctx.sessions.current()
 
-      if (session) {
-        ctx.layout.toggle(panelKey(ctx), session)
+      if (!session) {
+        return
       }
+
+      ctx.layout.toggle(panelKey(ctx), session)
     },
   }))
 
@@ -37,9 +39,11 @@ export function addCommands(ctx: GuiContext): void {
       keybind: `${ctx.id}.show`,
       opened: session !== undefined && ctx.layout.state(panelKey(ctx), session) !== 'closed',
       run: () => {
-        if (session) {
-          openPanel(ctx, session)
+        if (!session) {
+          return
         }
+
+        openPanel(ctx, session)
       },
     }
   })

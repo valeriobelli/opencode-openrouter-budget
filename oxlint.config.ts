@@ -2,7 +2,10 @@ import { defineConfig } from 'oxlint'
 
 export default defineConfig({
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'node', 'promise'],
-  jsPlugins: ['@stylistic/eslint-plugin'],
+  jsPlugins: [
+    '@stylistic/eslint-plugin',
+    { name: 'unicorn-js', specifier: 'eslint-plugin-unicorn' },
+  ],
   categories: {
     correctness: 'error',
     suspicious: 'error',
@@ -56,6 +59,7 @@ export default defineConfig({
 
     'unicorn/no-abusive-eslint-disable': 'error',
     'unicorn/no-document-cookie': 'error',
+    'unicorn-js/prefer-early-return': ['error', { maximumStatements: 0 }],
     'import/no-cycle': 'error',
     'import/no-dynamic-require': 'error',
     'import/no-mutable-exports': 'error',

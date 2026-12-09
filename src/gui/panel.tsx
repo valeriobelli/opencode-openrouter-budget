@@ -155,9 +155,11 @@ function SessionView(props: { deps: ViewDeps; sessionID: string }) {
   // Events carry totals only: re-pull the entries when this session changes.
   onCleanup(
     store.onUpdated((event) => {
-      if (event.sessionID === props.sessionID) {
-        bump()
+      if (event.sessionID !== props.sessionID) {
+        return
       }
+
+      bump()
     }),
   )
 
