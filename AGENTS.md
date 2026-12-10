@@ -2,18 +2,21 @@
 
 ## No code comments
 
+Why: `docs/adr/0001-no-code-comments.md`. `pnpm run lint` and `pnpm run test` report any comment, directive or `upstream:` note that breaks the rules, and say how to fix it.
+
 - Name functions and constants after what they hold or do, so the code reads without comments: `keyBudgetLine`, `WALLET_INTERVAL_MS`.
-- Do not write comments. Give each _why_ one home (`docs/adr/0001-no-code-comments.md`):
-  - An architecture decision goes in an ADR in `docs/adr/`: the choice and the reason that the code, tests and specs do not show. Name its files, and only the symbols a reader needs; do not walk through helpers.
-  - Product behaviour goes in a spec (see below).
-  - A host or upstream quirk gets a test. If no test can reach it, write one line directly above the code: `// upstream: <https link> <reason>`. Pin GitHub links to a tag or SHA, and fetch each link to check it before you use it.
-  - A quirk in JSX, CSS, JSONC or YAML that cannot hold that note goes in an ADR.
-- Allowed comments: `upstream:` notes, `@jsxImportSource`, `oxlint-disable…` directives that name their rules with no `--` description, and the `permissions` notes in `.github/workflows/*.yml`. No `@ts-expect-error`, `@ts-ignore` or `/*#__PURE__*/`. The `local/no-comments` oxlint rule enforces this for JS and TS.
-- ADRs are append-only. To change a decision, add a new ADR with `- Supersedes: 000N` and set the old one to `Status: Superseded by 000M`. In place, only update the status line, a stale reference to an issue, PR, spec or ADR, or a file path or symbol name that a rename changed. ADRs never link `anomalyco/opencode` at a tag: the host fact goes in an `upstream:` note on the code, and the ADR points there.
-- Before changing a symbol, `grep` for it in `docs/adr/` and keep what you find true. A change in behaviour updates the spec through an OpenSpec change.
-- When you bump `@opencode/plugin`, run `pnpm run upstream:recheck`. It moves each OpenCode `upstream:` note whose cited lines are unchanged to the new tag and lists the rest; read those at the new tag and rewrite them. `test/upstream-links.check.ts` fails until every note links the new tag.
+- Put each _why_ in its home: a decision in an ADR, behaviour in a spec, a host quirk in a test. If no test can reach a quirk, write `// upstream: <pinned https link> <reason>` directly above the code. Fetch each link and check it before you use it.
+- CSS, JSONC and YAML are not linted. Write no comments there, except the `permissions` notes in `.github/workflows/*.yml`.
+- When you bump `@opencode/plugin`, open each OpenCode `upstream:` note's link at the new tag. Check that the cited lines still say what the note claims, then update the tag and line numbers. Rewrite or remove a note whose claim no longer holds.
+- When you remove comments from a file listed in `lint/comment-baseline.json`, lower its count, or delete the entry when it reaches 0.
 - Never use a comment to excuse a shortcut. Fix the shortcut, or open a GitHub issue for it.
-- `lint/comment-baseline.json` lists the files that still have comments. When you remove comments from one of them, lower its count, or delete the entry when it reaches 0. Never raise a count or add a file.
+
+## Architecture decisions
+
+- An ADR in `docs/adr/` has the sections Context, Decision, Considered options and Consequences. Record the choice and the reason the code, tests and specs do not show. Name its files, and only the symbols a reader needs; do not walk through helpers.
+- List only options that a commit, PR, issue or removed comment records. Otherwise write "Other options were not recorded."
+- ADRs are append-only. To change a decision, add a new ADR with `- Supersedes: 000N` and set the old one to `Status: Superseded by 000M`.
+- In place, only update the status line, a stale reference to an issue, PR, spec or ADR, or a file path or symbol name that a rename changed. Before you rename a symbol or move a file, `grep` for it in `docs/adr/`.
 
 ## Product specs
 
