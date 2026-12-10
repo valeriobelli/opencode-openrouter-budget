@@ -22,11 +22,9 @@ interface StoreState {
 
 type Mutate = (mutation: (draft: StoreState) => void) => void
 
-interface BudgetRpc {
-  summary(input: { sessionID: string }): Promise<SummaryResult>
-  wallet(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
-  refresh(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
-}
+const budgetRpcOf = (context: TuiContext) => context.client.rpc(CostContract)
+
+type BudgetRpc = ReturnType<typeof budgetRpcOf>
 
 function lastRequestLine(session: SessionTotals): string | null {
   if (session.lastModel === null) {
@@ -347,7 +345,7 @@ function CostDialog(props: { summary: SummaryResult; onRefresh: () => void; onCl
 export default Plugin.define({
   id: 'openrouter-budget.tui',
   setup(context) {
-    const rpc = context.client.rpc(CostContract)
+    const rpc = budgetRpcOf(context)
 
     const [state, mutate] = context.storage.memory<StoreState>('openrouter-budget', {
       initial: { sessions: {}, wallet: null },
