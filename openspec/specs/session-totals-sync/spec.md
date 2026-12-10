@@ -8,12 +8,12 @@ How the session totals in the TUI sidebar, the desktop pill and the desktop pane
 
 ### Requirement: Live updates replace a session's totals
 
-When the server sends a live update for a session, the TUI and the desktop GUI SHALL replace the totals they show for that session with the totals in the update. A desktop panel open on that session SHALL reload its request list.
+When the server sends a live update for a session, the TUI sidebar and the desktop pill SHALL replace the totals they show for that session with the totals in the update. A desktop panel open on that session SHALL reload its request list, and show the new figures once that reload finishes.
 
 #### Scenario: Update in the desktop GUI
 
 - **WHEN** the server sends a live update for a session with 1 request
-- **THEN** the desktop GUI shows 1 request for that session
+- **THEN** the desktop pill shows 1 request for that session
 - **AND** a panel open on that session reloads its request list
 
 #### Scenario: Update in the TUI
@@ -23,12 +23,12 @@ When the server sends a live update for a session, the TUI and the desktop GUI S
 
 ### Requirement: Totals are back after a client restart
 
-A client SHALL load a session's stored totals from the server when it has no totals for that session, so the sidebar and the pill show the stored totals without waiting for a new request. It SHALL apply loaded totals only when the session has at least one recorded request.
+A client SHALL load a session's stored totals from the server when it has no totals for that session, so the sidebar and the pill show the stored totals without waiting for a new request. The sidebar and the pill SHALL apply loaded totals only when the session has at least one recorded request.
 
 #### Scenario: Session without recorded requests
 
 - **WHEN** a client loads a session that has no recorded requests
-- **THEN** the client keeps showing that it waits for the first request
+- **THEN** the TUI sidebar and the desktop pill keep showing that they wait for the first request
 
 ### Requirement: The TUI loads each session once
 
@@ -55,26 +55,26 @@ The desktop GUI SHALL load a session's stored totals the first time it reads tha
 
 ### Requirement: In the desktop GUI, a late reply never overwrites newer totals
 
-The desktop GUI SHALL apply loaded totals to a session only when they include at least one recorded request and either it has no totals for that session or the loaded totals report more requests than the totals it has. This SHALL apply to totals loaded for the pill and for the panel.
+The desktop GUI SHALL apply loaded totals to the shared session totals shown by the pill only when they include at least one recorded request and either it has no totals for that session or the loaded totals report more requests than the totals it has. This SHALL apply whether the load came from the pill or from the panel; the open panel shows the figures from its own latest loaded request list.
 
 #### Scenario: Reply arrives after a live update
 
 - **WHEN** a live update has moved a session to 3 requests and loaded totals for 2 requests arrive later
-- **THEN** the desktop GUI keeps the totals for 3 requests
+- **THEN** the desktop pill keeps the totals for 3 requests
 
 #### Scenario: Live updates already caught up
 
-- **WHEN** the desktop GUI has totals for 2 requests and loaded totals for 2 requests arrive
-- **THEN** the desktop GUI keeps its totals
+- **WHEN** the desktop pill has totals for 2 requests and loaded totals for 2 requests arrive
+- **THEN** the desktop pill keeps its totals
 
 #### Scenario: Server is ahead
 
-- **WHEN** the desktop GUI has totals for 1 request and loaded totals for 2 requests arrive
-- **THEN** the desktop GUI applies the loaded totals
+- **WHEN** the desktop pill has totals for 1 request and loaded totals for 2 requests arrive
+- **THEN** the desktop pill applies the loaded totals
 
 ### Requirement: Updates keep arriving after a server restart
 
-When the desktop app connects to a new server, the desktop GUI SHALL receive the new server's live updates, load the wallet again and reload the open panel. It SHALL ignore replies and errors to requests sent before the switch.
+When the desktop app connects to a new server, the desktop GUI SHALL receive the new server's live updates, load the wallet again and reload the open panel. Its session totals, wallet and availability SHALL ignore replies and errors to requests sent before the switch.
 
 #### Scenario: Server restarts while a request is pending
 

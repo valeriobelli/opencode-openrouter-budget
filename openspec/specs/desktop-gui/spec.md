@@ -73,7 +73,7 @@ The pill menu SHALL list, each only when known: the last request (`Last <model>`
 
 ### Requirement: The command toggles the panel
 
-The `/openrouter-budget` command (title `OpenRouter budget`) SHALL open the `OpenRouter` side panel for the current session, or close it when it is open. The command SHALL be disabled without a current session. The session panel menu SHALL offer `OpenRouter budget`, which opens the panel.
+The `/openrouter-budget` command (title `OpenRouter budget`) SHALL close the `OpenRouter` side panel for the current session when it is visible, and show it otherwise. The command SHALL be disabled without a current session. The session panel menu SHALL offer `OpenRouter budget`, which opens the panel.
 
 #### Scenario: Run the command twice
 
@@ -100,7 +100,7 @@ The panel SHALL show only the data of the session it is open on. Switching sessi
 
 ### Requirement: The panel shows the session and the budgets
 
-The panel SHALL show the session line and the split line with a refresh button, then the key balance and the effective budget, each with its `BYOK counted` note, a bar for the tightest budget in the budget tone, the global balance and the wallet details. It SHALL show the newest wallet the desktop GUI has loaded or, when it has loaded none, the wallet the server sent with the session's requests. The panel SHALL end with a link to `https://openrouter.ai/activity`.
+The panel SHALL show the session line and the split line with a refresh button, then the key balance and the effective budget (each with its `BYOK counted` note), a bar for the tightest budget in the budget tone and the global balance, each when known, and the wallet details. It SHALL show the newest wallet the desktop GUI has loaded or, when none is loaded, the wallet sent with the session's requests. It SHALL end with a link to `https://openrouter.ai/activity`.
 
 #### Scenario: Wallet details
 

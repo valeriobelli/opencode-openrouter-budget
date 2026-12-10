@@ -17,7 +17,7 @@ The server SHALL read key data from `GET https://openrouter.ai/api/v1/key` and a
 
 ### Requirement: The older key endpoint is a fallback for failed requests only
 
-When the request to `/api/v1/key` fails (network error, timeout or a non-2xx status), the server SHALL read `label`, `usage` and `limit` from the older `GET /api/v1/auth/key` instead. When `/api/v1/key` answers with a body that does not have the expected shape, the server SHALL leave the key data empty, SHALL NOT call `/api/v1/auth/key` and SHALL NOT add a note.
+When the request to `/api/v1/key` fails (network error, timeout, a non-2xx status or invalid JSON), the server SHALL read `label`, `usage` and `limit` from the older `GET /api/v1/auth/key` instead. When `/api/v1/key` answers with a JSON body that does not have the expected shape, the server SHALL leave the key data empty, SHALL NOT call `/api/v1/auth/key` and SHALL NOT add a note.
 
 #### Scenario: Key endpoint fails
 
@@ -31,12 +31,12 @@ When the request to `/api/v1/key` fails (network error, timeout or a non-2xx sta
 
 #### Scenario: Key response with an unexpected shape
 
-- **WHEN** `/api/v1/key` answers with a body that does not have the expected shape
+- **WHEN** `/api/v1/key` answers with a JSON body that does not have the expected shape
 - **THEN** the wallet has no key data and no note
 
 ### Requirement: Changed response shapes give less data, not a failure
 
-The plugin SHALL ignore response fields it does not use and treat every field it uses as optional. A response that does not have the expected shape at all SHALL give no data instead of an error.
+The plugin SHALL ignore response fields it does not use and treat every field it uses as optional. A JSON response that does not have the expected shape at all SHALL give no data instead of an error.
 
 #### Scenario: Response with extra fields
 
@@ -50,12 +50,12 @@ The plugin SHALL ignore response fields it does not use and treat every field it
 
 #### Scenario: Malformed response
 
-- **WHEN** a key or credits response has a field with the wrong type, or is not an object
+- **WHEN** a key or credits JSON response has a field with the wrong type, or is not an object
 - **THEN** the plugin takes no data from that response and does not fail
 
 ### Requirement: Account credits need a management key
 
-The server SHALL set the account balance to `total_credits` minus `total_usage`, never below 0. When the request to `/api/v1/credits` fails, it SHALL mark the credits unavailable and SHALL NOT add a note. The desktop panel then reads `Credits: not readable with this key (management key required)` and the TUI dialog reads `not readable with this key (needs a management key)`. A credits body without the expected shape SHALL give no balance and SHALL NOT mark the credits unavailable.
+The server SHALL set the account balance to `total_credits` minus `total_usage`, never below 0. When the request to `/api/v1/credits` fails or returns invalid JSON, it SHALL mark the credits unavailable and SHALL NOT add a note; the desktop panel and the TUI dialog SHALL explain that a management key is needed. A JSON credits body without the expected shape SHALL give no balance and SHALL NOT mark the credits unavailable.
 
 #### Scenario: Credits request fails
 
@@ -93,7 +93,7 @@ The server SHALL use the key of the active OpenRouter connection, and the `OPENR
 
 #### Scenario: Note in the TUI dialog
 
-- **WHEN** the wallet carries that note and the dialog is 54 columns wide
+- **WHEN** the wallet carries that note and the dialog content is 110 columns wide
 - **THEN** the limits section shows it in a `Note` row, wrapped under the value column
 
 ### Requirement: The server keeps the wallet fresh
@@ -121,7 +121,7 @@ A wallet refresh SHALL always fetch a new wallet and SHALL NOT fail because an O
 
 ### Requirement: The desktop GUI reports the refresh result in a toast
 
-After a refresh, the desktop GUI SHALL replace its wallet with the refreshed one and show the wallet's note in a `Wallet refresh failed` toast, or the `OpenRouter wallet refreshed` toast when there is no note. When the refresh fails or returns no wallet, it SHALL show a `Wallet refresh failed` toast with the error.
+After a refresh, the desktop GUI SHALL replace its wallet with the refreshed one while it is still the newest wallet request on the current server, and show the wallet's note in a `Wallet refresh failed` toast, or the `OpenRouter wallet refreshed` toast when there is no note. When the refresh fails or returns no wallet, it SHALL show a `Wallet refresh failed` toast with the error.
 
 #### Scenario: Refresh returns a note
 
@@ -147,22 +147,22 @@ After a refresh, the desktop GUI SHALL replace its wallet with the refreshed one
 
 ### Requirement: Each budget says whether it counts BYOK
 
-The plugin SHALL show the key limit and the effective budget (the budget that blocks requests first, OpenRouter's `effective_budget`) each with its own BYOK setting: `include_byok_in_limit` for the key, `effective_budget.include_byok` for the effective budget. Each SHALL read `BYOK counted: yes`, `BYOK counted: no` or `BYOK counted: unknown`. The TUI dialog and the desktop panel SHALL show these notes.
+When shown, the key limit and the effective budget (the budget that blocks requests first, OpenRouter's `effective_budget`) SHALL each state its own BYOK setting: `include_byok_in_limit` for the key, `effective_budget.include_byok` for the effective budget. Each SHALL read `BYOK counted: yes`, `BYOK counted: no` or `BYOK counted: unknown`. The TUI dialog and the desktop panel SHALL show these notes.
 
 #### Scenario: Effective budget counts BYOK, key limit does not, in the TUI dialog
 
-- **WHEN** the key has `include_byok_in_limit: false` and the effective budget has `include_byok: true`
+- **WHEN** the key has a balance and `include_byok_in_limit: false`, and the effective budget has `include_byok: true`
 - **THEN** the dialog's key limit row ends with `BYOK counted: no`
 - **AND** its effective budget row ends with `BYOK counted: yes`
 
 #### Scenario: Effective budget counts BYOK, key limit does not, in the desktop panel
 
-- **WHEN** the key has `include_byok_in_limit: false` and the effective budget has `include_byok: true`
+- **WHEN** the key has a balance and `include_byok_in_limit: false`, and the effective budget has a balance (`remaining_usd`) and `include_byok: true`
 - **THEN** the panel's key line ends with `BYOK counted: no` and its effective budget line with `BYOK counted: yes`
 
 #### Scenario: Setting not reported
 
-- **WHEN** OpenRouter does not report a BYOK setting for a budget
+- **WHEN** a shown budget has no BYOK setting reported by OpenRouter
 - **THEN** that budget reads `BYOK counted: unknown`
 
 ### Requirement: Key balance

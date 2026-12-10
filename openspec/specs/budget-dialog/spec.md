@@ -43,8 +43,8 @@ When the table is at least 90 columns wide (the content width minus the scrollba
 
 #### Scenario: Compact table
 
-- **WHEN** the dialog content is 54 columns wide
-- **THEN** the header reads `Time   Model                     Role            Cost`
+- **WHEN** the dialog content is 54 columns wide and the list has a compaction request
+- **THEN** the header reads Time, Model, Role, Cost
 - **AND** times show hours and minutes only
 
 ### Requirement: The table shows only columns that carry information
@@ -119,12 +119,12 @@ The dialog SHALL show a Spend section (`Session total` with the OpenRouter + BYO
 
 #### Scenario: Narrow dialog
 
-- **WHEN** the dialog content is 54 columns wide
+- **WHEN** the dialog content is 54 columns wide and the wallet has a key limit and account credits
 - **THEN** Spend sits above Limits and each balance appears once
 
 #### Scenario: Wide dialog
 
-- **WHEN** the dialog content is 110 columns wide
+- **WHEN** the dialog content is 110 columns wide and the wallet has a key limit and account credits
 - **THEN** Spend and Limits sit side by side
 
 #### Scenario: Wallet without limits

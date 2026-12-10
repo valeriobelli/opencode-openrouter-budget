@@ -49,7 +49,7 @@ The plugin SHALL treat the BYOK cost of a request as unknown when `is_byok` is m
 
 ### Requirement: Unknown BYOK requests are counted, not guessed
 
-The plugin SHALL show the count of requests with an unknown BYOK cost next to the BYOK amount, and SHALL NOT estimate an amount for those requests. The TUI budget dialog and the desktop pill SHALL show the count in the warning tone. The TUI sidebar and the desktop panel SHALL show it in the same colour as the rest of the split line.
+The plugin SHALL show the count of requests with an unknown BYOK cost and SHALL NOT estimate an amount for them. The TUI dialog SHALL show the count in the warning tone; the desktop pill SHALL show it as the spend row's detail and colour that row's icon in the warning tone. The TUI sidebar and the desktop panel SHALL show it next to the BYOK amount in the split line's normal colour.
 
 #### Scenario: Split line with unknown BYOK requests
 
@@ -69,7 +69,7 @@ The plugin SHALL show the count of requests with an unknown BYOK cost next to th
 #### Scenario: Spend row of the desktop pill
 
 - **WHEN** the pill menu shows a session with 2 requests whose BYOK cost is unknown
-- **THEN** the spend row reads the split line without the count, in the warning tone
+- **THEN** the spend row reads the split line without the count, with its icon in the warning tone
 - **AND** its detail reads `2 unknown`
 
 ### Requirement: Dialog request rows mark an unknown BYOK cost

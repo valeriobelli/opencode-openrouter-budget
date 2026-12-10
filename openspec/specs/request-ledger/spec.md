@@ -86,11 +86,11 @@ The server SHALL store a session's ledger, with its requests and its totals, aft
 
 ### Requirement: Server warnings are rate-limited
 
-The server SHALL log a failed storage read or write, a failed credential lookup, a response body it cannot copy and a live update it cannot send as a warning. It SHALL log at most one warning a day in total, whatever the cause.
+The server SHALL log a failed ledger storage read or write, a failed credential lookup, a response body it cannot copy and a live spend update it cannot send as a warning. It SHALL log at most one warning a day in total, whatever the cause.
 
 #### Scenario: Two failures in one day
 
-- **WHEN** a storage write fails and, an hour later, a live update cannot be sent
+- **WHEN** a ledger storage write fails and, an hour later, a live spend update cannot be sent
 - **THEN** the server logs only the first warning
 
 ### Requirement: Clients list the newest 200 requests
