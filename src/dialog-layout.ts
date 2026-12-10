@@ -2,9 +2,6 @@ import { ACTIVITY_URL, byokCountedNote, keyRemaining } from './budget.ts'
 import { balance, clock, count, money } from './format.ts'
 import type { SummaryResult, WalletSnapshot } from './rpc.ts'
 
-// Pure layout of the /openrouter-budget dialog: every line comes out padded and
-// cut to the content width, so the TUI only draws cells and never wraps them.
-
 export type Tone = 'heading' | 'base' | 'muted' | 'faint' | 'warning'
 
 export interface Cell {
@@ -26,9 +23,7 @@ type Entry = SummaryResult['entries'][number]
 
 interface Row {
   readonly label: string
-  // Joined with ` · `; a row that does not fit wraps between parts.
   readonly parts: readonly Cell[]
-  // Free text that is expected to wrap, so it never decides the arrangement.
   readonly prose?: boolean
 }
 
@@ -39,21 +34,28 @@ interface Column {
   readonly cell: (entry: Entry) => Cell
 }
 
-// The full table needs room for the model next to six fixed columns.
 const FULL_TABLE_WIDTH = 90
 const MIN_MODEL_WIDTH = 10
 const COLUMN_GAP = '  '
 const SECTION_GAP = '   '
 const LABEL_GAP = 2
-// The list scrolls, and its scrollbar takes one column when it shows.
 const SCROLLBAR_GUTTER = 1
 const SEPARATOR = ' · '
 
-// Lines the dialog draws around the summary, the list and the footer: the
-// host's top padding, the header and its blank line, the blank line after the
-// summary, the requests heading, the table header, the blank line before the
-// footer and the bottom padding.
-const CHROME_LINES = 8
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L83 the host dialog box has one line of top padding
+const HOST_TOP_PADDING_LINES = 1
+const COST_DIALOG_CHROME_LINES = {
+  titleRow: 1,
+  blankAfterTitle: 1,
+  blankAfterSummary: 1,
+  requestsHeading: 1,
+  tableHeader: 1,
+  blankBeforeFooter: 1,
+  bottomPadding: 1,
+}
+const CHROME_LINES =
+  HOST_TOP_PADDING_LINES +
+  Object.values(COST_DIALOG_CHROME_LINES).reduce((sum, lines) => sum + lines, 0)
 const SCREEN_MARGIN = 4
 const MIN_LIST_LINES = 3
 
@@ -76,7 +78,6 @@ function cut(text: string, width: number): string {
 const align = (text: string, width: number, side: 'left' | 'right') =>
   side === 'left' ? cut(text, width).padEnd(width) : cut(text, width).padStart(width)
 
-// Merges a cell into the line's last one when they share a tone.
 function append(line: Cell[], next: Cell): Cell[] {
   const last = line.at(-1)
 
@@ -91,8 +92,6 @@ function append(line: Cell[], next: Cell): Cell[] {
   return [...line, next]
 }
 
-// Cuts a line to the width, drops trailing blanks and merges neighbours of one
-// tone, so most lines render as a single text node.
 function fit(cells: readonly Cell[], width: number): Line {
   const { line } = cells.reduce(
     (acc, part) => {
@@ -118,7 +117,6 @@ function trimEnd(cells: Cell[]): Line {
   return text ? [...cells.slice(0, -1), cell(text, last.tone)] : trimEnd(cells.slice(0, -1))
 }
 
-// A word wider than the line keeps a line of its own; fit() cuts it later.
 function wrapWords(text: string, width: number): string[] {
   return text.split(' ').reduce<string[]>((lines, word) => {
     const last = lines.at(-1)
@@ -132,7 +130,6 @@ function wrapWords(text: string, width: number): string[] {
   }, [])
 }
 
-// Greedy wrap that keeps each part whole unless the part alone is too wide.
 function wrapParts(parts: readonly Cell[], width: number): Cell[][] {
   const pieces = parts.flatMap((part) =>
     wrapWords(part.text, width).map((text) => cell(text, part.tone)),
@@ -263,7 +260,6 @@ function limitRows(wallet: WalletSnapshot | null): Row[] {
 const labelWidth = (rows: readonly Row[]) =>
   Math.max(...rows.map((row) => row.label.length)) + LABEL_GAP
 
-// One row per line when the value fits; otherwise continuation lines under the value column.
 function rowLines(row: Row, labels: number, width: number): Cell[][] {
   return wrapParts(row.parts, Math.max(1, width - labels)).map((value, index) =>
     [cell(cut(index === 0 ? row.label : '', labels - 1).padEnd(labels), 'muted')].concat(value),
@@ -288,6 +284,9 @@ function sideBySide(left: Cell[][], right: Cell[][]): Cell[][] {
   })
 }
 
+const stackedLabelWidth = (rows: readonly Row[], width: number) =>
+  Math.min(labelWidth(rows), Math.floor(width / 2))
+
 function summaryLines(summary: SummaryResult, width: number): Line[] {
   const spend = spendRows(summary.session)
   const limits = limitRows(summary.wallet)
@@ -304,8 +303,7 @@ function summaryLines(summary: SummaryResult, width: number): Line[] {
     return sideBySide(left, right).map((line) => fit(line, width))
   }
 
-  // Stacked: one label column for both sections, never more than half the width.
-  const shared = Math.min(labelWidth([...spend, ...limits]), Math.floor(width / 2))
+  const shared = stackedLabelWidth([...spend, ...limits], width)
 
   return [
     ...section('Spend', spend, shared, width),
@@ -332,7 +330,6 @@ function moneyCell(value: number | null | undefined): Cell {
   return typeof value === 'number' ? cell(money(value)) : cell('—', 'muted')
 }
 
-// Compact cost is OpenRouter + BYOK; the trailing column holds `?` when BYOK is unknown.
 function combinedCost(entry: Entry): Cell {
   if (typeof entry.cost !== 'number') {
     return cell('— ', 'muted')
@@ -417,7 +414,6 @@ function table(entries: readonly Entry[], width: number, compact: boolean): Tabl
   const roles = roleColumn(entries)
   const withRoles = modelRoom(time, [...roles, ...after], width)
 
-  // The role is the first thing to give up its place in a very narrow dialog.
   if (withRoles >= MIN_MODEL_WIDTH || !roles.length) {
     return { time, before: roles, after, modelWidth: Math.max(1, withRoles) }
   }
@@ -490,7 +486,6 @@ function requestsHeading(summary: SummaryResult, width: number): Line {
     return fit([cell('Requests', 'heading')], width)
   }
 
-  // The server sends only the newest requests of a longer session.
   const total = summary.session.requests
   const shown = kept < total ? `${count(kept)} of ${count(total)} shown` : count(kept)
 
@@ -516,7 +511,6 @@ export function layoutDialog(
   options: { readonly width: number; readonly now: number },
 ): DialogLayout {
   const width = Math.max(1, options.width)
-  // The header sits outside the scrollbox but keeps the rows' width, so the columns line up.
   const tableWidth = Math.max(1, width - SCROLLBAR_GUTTER)
   const compact = tableWidth < FULL_TABLE_WIDTH
   const footer = footerLines(summary, compact, width)
@@ -546,7 +540,6 @@ export function layoutDialog(
   }
 }
 
-// The list scrolls inside whatever height the rest of the dialog leaves on screen.
 export function listHeight(layout: DialogLayout, terminalHeight: number): number {
   const fixed = CHROME_LINES + layout.summary.length + layout.footer.length
   const room = Math.max(MIN_LIST_LINES, terminalHeight - fixed - SCREEN_MARGIN)

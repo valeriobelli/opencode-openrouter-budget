@@ -1,4 +1,4 @@
-// @opencode/plugin/tui imports ResolvedTheme from its optional @opencode/theme peer.
+// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/package.json#L62-L64 plugin types import this optional peer, not installed here
 declare module '@opencode/theme/tui' {
   export interface ResolvedTheme {
     readonly text: {

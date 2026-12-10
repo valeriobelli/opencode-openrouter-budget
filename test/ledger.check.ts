@@ -39,6 +39,8 @@ let readSummary: SummaryMethod | undefined
 
 let onResponse: (event: ResponseEvent) => void = () => {}
 
+let failingSave: (() => void) | undefined
+
 const fakeCtx = {
   rpc: {
     register: async (_contract: unknown, implementation: { summary: SummaryMethod }) => {
@@ -60,6 +62,12 @@ const fakeCtx = {
   storage: {
     get: async (key: string) => store.get(key),
     set: async (key: string, value: unknown) => {
+      if (failingSave) {
+        failingSave()
+
+        throw new Error('storage is full')
+      }
+
       store.set(key, value)
     },
   },
@@ -71,7 +79,6 @@ const fakeCtx = {
   },
 }
 
-// Partial test stub for OpenCode's 25-domain Context; setup only reads the four fields above.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const cleanup = await plugin.setup(fakeCtx as unknown as SetupArg)
 
@@ -139,6 +146,25 @@ const after = (await summary()).session
 assert.equal(after.byokUSD, 0.25)
 assert.equal(after.unknownBYOK, 2)
 assert.equal(after.requests, 4)
+
+const saveAttempted = new Promise<void>((resolve) => {
+  failingSave = resolve
+})
+const failedBody = `data: ${JSON.stringify({ id: 'gen-y', model: 'openai/m', usage: { cost: 0.01 } })}\n\ndata: [DONE]\n\n`
+const failedEvent: ResponseEvent = {
+  sessionID,
+  kind: 'primary',
+  response: new Response(failedBody, { headers: { 'content-type': 'text/event-stream' } }),
+}
+
+onResponse(failedEvent)
+
+assert.equal(await failedEvent.response.text(), failedBody)
+
+await saveAttempted
+await new Promise((resolve) => setImmediate(resolve))
+
+failingSave = undefined
 
 if (typeof cleanup === 'function') {
   await cleanup()

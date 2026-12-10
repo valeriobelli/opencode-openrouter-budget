@@ -7,7 +7,6 @@ export type BudgetTone = 'warning' | 'danger'
 
 type Entry = SummaryResult['entries'][number]
 
-// totalUSD is what OpenRouter charged; byokUSD is what the upstream provider charged on the user's own key.
 export interface SessionTotals {
   readonly totalUSD: number
   readonly byokUSD: number
@@ -28,7 +27,6 @@ function lastFields(last: Entry | undefined) {
   return { lastModel: last.model, lastCost: last.cost, lastByokCost: last.byokCost ?? null }
 }
 
-// A late summary must not overwrite totals that live events already advanced.
 export function shouldHydrate(stored: SessionTotals | undefined, result: SummaryResult): boolean {
   return result.entries.length > 0 && (!stored || stored.requests < result.session.requests)
 }
@@ -155,7 +153,6 @@ export function effectiveBudgetLine(wallet: WalletSnapshot | null): string | nul
   return `Effective budget${scope}: ${budget.amount}`
 }
 
-// Only keys that can read account credits (e.g. the workspace admin) get them.
 export function globalLeft(wallet: WalletSnapshot | null): string | null {
   const credits = wallet?.creditsRemaining
 

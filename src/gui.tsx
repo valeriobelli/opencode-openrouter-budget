@@ -9,6 +9,7 @@ import { bindUi } from './gui/ui.ts'
 export default Plugin.define({
   ...definition,
   setup(ctx) {
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/reactive.ts#L41 the store's createKeyed needs setup's owner
     const store = createBudgetStore(ctx)
 
     addPill({ ctx, store, openDetails: (session) => openPanel(ctx, session) })
