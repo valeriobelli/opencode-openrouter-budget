@@ -105,6 +105,17 @@ The server SHALL fetch the wallet when it starts and every 5 minutes, skipping a
 - **WHEN** the server starts and the stored wallet does not have the expected shape
 - **THEN** the server does not send that value to clients as the wallet
 
+#### Scenario: Saving the wallet fails
+
+- **WHEN** the server cannot save the fetched wallet to storage
+- **THEN** it still tells the connected clients about the fetched wallet
+- **AND** clients that load the wallet get the fetched wallet
+
+#### Scenario: TUI without the server plugin
+
+- **WHEN** the TUI cannot load the wallet, for example because the server plugin is not loaded on a remote server
+- **THEN** the sidebar shows no key or global balance line and no error
+
 #### Scenario: Timed fetch
 
 - **WHEN** the 5-minute timer fires and the last wallet is at least 1 minute old
