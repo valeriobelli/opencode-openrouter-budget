@@ -18,7 +18,7 @@
 ## Product specs
 
 - Product behaviour lives in OpenSpec specs in `openspec/specs/<capability>/spec.md`, written as behaviour contracts: what users and other systems observe. A spec names no tests, code symbols, files or issues; known defects live in GitHub issues.
-- Traceability runs from tests to specs: each test case names the scenario it covers by capability and scenario title. A check in `pnpm run check` will fail on a test that names a missing scenario and report scenarios no test names; it arrives with the named tests (#20) and is not enforced yet.
+- Test names describe the behaviour they check. Before archiving an OpenSpec change, run the `openspec-verify-change` skill.
 - Change behaviour through an OpenSpec change: propose it, apply it, then archive it in the same PR. Run `pnpm run format` after `archive`.
 - Run OpenSpec only as `pnpm openspec …`. Never use a global `openspec` binary: the script pins the version and turns off telemetry, completion tips and update checks. The generated skills call bare `openspec`; run those commands through `pnpm openspec`.
 - The repo ships every OpenSpec workflow skill (13 in `.agents/skills/`). `pnpm openspec update` installs the workflows of your global OpenSpec profile, so a `core` profile deletes six of them. After an update, check `git status` and restore any deleted `.agents/skills/` files.
