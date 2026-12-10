@@ -4,14 +4,14 @@
 
 - Name functions and constants after what they hold or do, so the code reads without comments: `keyBudgetLine`, `WALLET_INTERVAL_MS`.
 - Do not write comments. Give each _why_ one home (`docs/adr/0001-no-code-comments.md`):
-  - An architecture decision goes in an ADR in `docs/adr/` that names its files and symbols.
+  - An architecture decision goes in an ADR in `docs/adr/`: the choice and the reason that the code, tests and specs do not show. Name its files, and only the symbols a reader needs; do not walk through helpers.
   - Product behaviour goes in a spec (see below).
   - A host or upstream quirk gets a test. If no test can reach it, write one line directly above the code: `// upstream: <https link> <reason>`. Pin GitHub links to a tag or SHA, and fetch each link to check it before you use it.
   - A quirk in JSX, CSS, JSONC or YAML that cannot hold that note goes in an ADR.
-- Allowed comments: `upstream:` notes, tool directives (`@jsxImportSource`, `oxlint-disable…`) and the `permissions` notes in `.github/workflows/*.yml`. The `local/no-comments` oxlint rule enforces this for JS and TS.
-- ADRs are append-only. To change a decision, add a new ADR with `- Supersedes: 000N` and set the old one to `Status: Superseded by 000M`. In place, only update the status line or a stale reference to an issue, PR, spec or ADR.
+- Allowed comments: `upstream:` notes, `@jsxImportSource`, `oxlint-disable…` directives that name their rules with no `--` description, and the `permissions` notes in `.github/workflows/*.yml`. No `@ts-expect-error`, `@ts-ignore` or `/*#__PURE__*/`. The `local/no-comments` oxlint rule enforces this for JS and TS.
+- ADRs are append-only. To change a decision, add a new ADR with `- Supersedes: 000N` and set the old one to `Status: Superseded by 000M`. In place, only update the status line, a stale reference to an issue, PR, spec or ADR, or a file path or symbol name that a rename changed. Pinned links in ADRs stay at their tag.
 - Before changing a symbol, `grep` for it in `docs/adr/` and keep what you find true. A change in behaviour updates the spec through an OpenSpec change.
-- When you bump `@opencode/plugin`, re-check every OpenCode `upstream:` note against the new tag and update its link; `test/upstream-links.check.ts` fails until you do.
+- When you bump `@opencode/plugin`, run `pnpm run upstream:recheck`. It moves each OpenCode `upstream:` note whose cited lines are unchanged to the new tag and lists the rest; read those at the new tag and rewrite them. `test/upstream-links.check.ts` fails until every note links the new tag.
 - Never use a comment to excuse a shortcut. Fix the shortcut, or open a GitHub issue for it.
 - `lint/comment-baseline.json` lists the files that still have comments. When you remove comments from one of them, lower its count, or delete the entry when it reaches 0. Never raise a count or add a file.
 

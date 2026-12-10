@@ -9,8 +9,7 @@ The `/openrouter-budget` dialog in the TUI shows a summary, a scrolling list of 
 
 ## Decision
 
-- `layoutDialog` (`src/dialog-layout.ts`) builds every line of the dialog as cells of text and tone, padded and cut to the content width. `listHeight` gives the list the height the rest of the dialog leaves.
-- `CostDialog` (`src/tui.tsx`) only draws those cells, with `wrapMode="none"`. It never wraps or measures text.
+- `src/dialog-layout.ts` builds every line of the dialog as cells of text and tone, padded and cut to the content width. `CostDialog` (`src/tui.tsx`) only draws those cells, with `wrapMode="none"`, and never wraps or measures text.
 - `fit` merges neighbouring cells of one tone, so most lines render as a single text node.
 - `CHROME_LINES` adds up the lines that `CostDialog` and the host's dialog box draw around the summary, list and footer. When `CostDialog` changes its frame, `COST_DIALOG_CHROME_LINES` changes with it.
 

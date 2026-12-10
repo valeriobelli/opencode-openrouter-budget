@@ -9,9 +9,8 @@ The wallet snapshot combines three OpenRouter endpoints: `GET /api/v1/key`, the 
 
 ## Decision
 
-- **Lenient decoders.** The decoders in `src/decode.ts` (`decodeKeyInfo`, `decodeLegacyAuthKey`, `decodeCredits`) ignore unknown fields and make every field optional. A changed shape gives missing data, not a failure. A response that does not match at all decodes to `null`.
-- **The fallback is for failed requests only.** In `applyKeyInfo` (`src/index.ts`), `applyKeyInfoFallback` runs only when the request to `/api/v1/key` throws. A `/api/v1/key` body that does not decode leaves the key fields empty and does not trigger the fallback.
-- **The wallet carries the failure.** The server's `refresh` never throws for an OpenRouter failure. It returns a wallet whose `reason` says what went wrong. `refreshWithToast` (`src/gui/store.ts`) shows that reason in a toast.
+- **Lenient decoders.** The decoders in `src/decode.ts` ignore unknown fields and make every field optional. A changed shape gives missing data, not a failure.
+- **The wallet carries the failure.** The server's `refresh` never throws for an OpenRouter failure. It returns a wallet whose `reason` says what went wrong.
 - **The TUI reports a failed summary in a toast.** The command runs `openCostDialog` with `void`, so no caller sees its errors. `summaryOrErrorToast` (`src/tui.tsx`) therefore shows the error toast itself and returns `null`, and the opener stops.
 
 ## Considered options

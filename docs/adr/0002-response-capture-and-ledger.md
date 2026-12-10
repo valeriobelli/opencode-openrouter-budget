@@ -9,9 +9,7 @@ The server plugin (`src/index.ts`) reads usage from OpenRouter responses that Op
 
 ## Decision
 
-- `onResponse` tees the response body with `splitStream`. It replaces `event.response` with the main branch first, and only then parses the other branch in the background (`consume`). Because of this order, a parsing failure can never break or delay the model stream.
-- Nothing in `consume` throws back into `onResponse`, and `onResponse` never awaits it.
-- The summary (`summaryFor`) sends the newest 200 entries but reports the session's request count apart from them. Clients compare `entries.length` with `session.requests` to tell a partial list from a whole one (`requestsHeading` in `src/dialog-layout.ts`, `RequestsSection` in `src/gui/panel.tsx`).
+- `onResponse` tees the response body. It replaces `event.response` with the main branch first, and only then parses the other branch in the background (`consume`). It never awaits the parse, and it logs a failed parse instead of passing it to the host. Because of this order, a parsing failure can never break or delay the model stream.
 
 ## Considered options
 
