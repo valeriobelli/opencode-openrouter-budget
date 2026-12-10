@@ -20,6 +20,10 @@ const NOT_ABOVE_CODE = 'put the note directly above a line of code'
 const NO_REAL_HOST = 'the link has no real host'
 const NOT_A_URL = 'the link is not a URL'
 const UNPINNED = 'pin the GitHub link to a tag or a commit SHA, not a branch'
+const NOT_A_GITHUB_TARGET =
+  'link to a file at a tag or SHA, an issue, a pull request, a commit or a discussion'
+const badDirective = (problem: string) => [{ messageId: 'badDirective', data: { problem } }]
+const note = (link: string) => `// upstream: ${link} reason\nshow()`
 
 new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } }).run(
   'no-comments',
@@ -37,6 +41,12 @@ new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } }).run(
         code: `// upstream: https://github.com/o/r/blob/0123abc/a.ts pinned to a SHA\nshow()`,
       },
       { filename, code: '// upstream: https://github.com/o/r/issues/12 tracked upstream\nshow()' },
+      { filename, code: note('https://github.com/o/r/blob/v1.2.3-beta.1/a.ts') },
+      { filename, code: note('https://github.com/o/r/tree/v1.2.3') },
+      { filename, code: note('https://github.com/o/r/commit/0123abc') },
+      { filename, code: note('https://raw.githubusercontent.com/o/r/v1.2.3/a.ts') },
+      { filename, code: note('https://raw.githubusercontent.com/o/r/refs/tags/v1.2.3/a.ts') },
+      { filename, code: '/* oxlint-disable no-console */\nconsole.log(1)' },
       {
         filename,
         code: 'const options = {\n  // upstream: https://example.com/docs dialogs run in modal mode\n  mode: 1,\n}',
@@ -160,9 +170,87 @@ new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } }).run(
       {
         filename,
         code: '// upstream: https://github.com/o/r a whole repository\nshow()',
-        errors: malformed(
-          'link to a file at a tag or SHA, an issue, a pull request, a commit or a discussion',
+        errors: malformed(NOT_A_GITHUB_TARGET),
+      },
+      {
+        filename,
+        code: note('https://github.com/o/r/blob/2fa-fix/a.ts'),
+        errors: malformed(UNPINNED),
+      },
+      {
+        filename,
+        code: note('https://github.com/o/r/blob/v2-wip/a.ts'),
+        errors: malformed(UNPINNED),
+      },
+      {
+        filename,
+        code: note('https://www.github.com/o/r/blob/main/a.ts'),
+        errors: malformed(UNPINNED),
+      },
+      {
+        filename,
+        code: note('https://raw.githubusercontent.com/o/r/main/a.ts'),
+        errors: malformed(UNPINNED),
+      },
+      {
+        filename,
+        code: note('https://raw.githubusercontent.com/o/r/refs/heads/v1.2.3/a.ts'),
+        errors: malformed(UNPINNED),
+      },
+      {
+        filename,
+        code: note('https://raw.githubusercontent.com/o/r/v1.2.3'),
+        errors: malformed(NOT_A_GITHUB_TARGET),
+      },
+      {
+        filename,
+        code: note('https://github.com/o/r/blob/v1.0.0'),
+        errors: malformed(NOT_A_GITHUB_TARGET),
+      },
+      {
+        filename,
+        code: note('https://github.com/o/r/issues'),
+        errors: malformed(NOT_A_GITHUB_TARGET),
+      },
+      {
+        filename,
+        code: note('https://github.com/o/r/commit/main'),
+        errors: malformed(NOT_A_GITHUB_TARGET),
+      },
+      {
+        filename,
+        code: '// oxlint-disable-next-line local/no-comments\n// smuggled\nshow()',
+        errors: [
+          ...badDirective('local/no-comments cannot be turned off'),
+          { messageId: 'banned' },
+        ],
+      },
+      {
+        filename,
+        code: '// oxlint-disable-next-line no-console, local/no-comments\nconsole.log(1)',
+        errors: badDirective('local/no-comments cannot be turned off'),
+      },
+      {
+        filename,
+        code: '// oxlint-disable-next-line\nconsole.log(1)',
+        errors: badDirective('name the rules the directive turns off'),
+      },
+      {
+        filename,
+        code: '// oxlint-disable-next-line no-console -- the host logs here\nconsole.log(1)',
+        errors: badDirective(
+          'drop the description after `--`; put the why in an `// upstream:` note, a spec or an ADR',
         ),
+      },
+      {
+        filename,
+        code: '// @ts-expect-error the host type is wrong\nshow()',
+        errors: [{ messageId: 'banned' }],
+      },
+      {
+        filename,
+        code: 'const view = /*#__PURE__*/ make()',
+        errors: [{ messageId: 'banned' }],
       },
       {
         filename,

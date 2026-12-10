@@ -18,13 +18,44 @@ const UPSTREAM_NOTE = /^ upstream: (\S+) +(\S.*)$/
 
 const STANDALONE_CLOSER = /^\s*[)\]}]+[,;]?\s*$/
 
-const PINNED_GITHUB_REF = /^(v?\d[\w.+-]*|[0-9a-f]{7,40})$/
+const LINT_DIRECTIVE = /^\*?\s*oxlint-(?:disable|enable)(?:-next-line|-line)?(?<rules>.*)$/s
 
-const GITHUB_REF_VIEWS = new Set(['blob', 'tree', 'raw', 'blame'])
+const PINNED_GITHUB_REF = /^(v?\d+(\.\d+)+([-+][\w.-]+)?|[0-9a-f]{7,40})$/
 
-const GITHUB_PINNED_VIEWS = new Set(['issues', 'pull', 'commit', 'discussions'])
+const COMMIT_SHA = /^[0-9a-f]{7,40}$/
+
+const ISSUE_NUMBER = /^\d+$/
+
+const GITHUB_HOSTS = new Set(['github.com', 'www.github.com'])
+
+const RAW_GITHUB_HOST = 'raw.githubusercontent.com'
+
+const UNPINNED = 'pin the GitHub link to a tag or a commit SHA, not a branch'
+
+const NOT_A_GITHUB_TARGET =
+  'link to a file at a tag or SHA, an issue, a pull request, a commit or a discussion'
 
 const isToolDirective = (comment: Comment) => TOOL_DIRECTIVE.test(comment.value)
+
+function directiveProblem(comment: Comment): string | null {
+  const rules = LINT_DIRECTIVE.exec(comment.value)?.groups?.rules
+
+  if (rules === undefined) {
+    return null
+  }
+
+  if (rules.includes('--')) {
+    return 'drop the description after `--`; put the why in an `// upstream:` note, a spec or an ADR'
+  }
+
+  const names = rules.split(/[\s,]+/).filter(Boolean)
+
+  if (names.length === 0) {
+    return 'name the rules the directive turns off'
+  }
+
+  return names.includes('local/no-comments') ? 'local/no-comments cannot be turned off' : null
+}
 
 const isUpstreamAttempt = (comment: Comment) => UPSTREAM_ATTEMPT.test(comment.value)
 
@@ -34,18 +65,63 @@ const hasNoteShape = (comment: Comment) =>
 const hasRealHost = (url: URL) =>
   url.hostname.split('.').length >= 2 && url.hostname.split('.').every(Boolean)
 
-function githubLinkProblem(url: URL): string | null {
-  const [, , view, ref] = url.pathname.split('/').filter(Boolean)
+const isPinned = (ref: string | undefined) => ref !== undefined && PINNED_GITHUB_REF.test(ref)
 
-  if (view !== undefined && GITHUB_REF_VIEWS.has(view)) {
-    return ref !== undefined && PINNED_GITHUB_REF.test(ref)
-      ? null
-      : 'pin the GitHub link to a tag or a commit SHA, not a branch'
+const matches = (pattern: RegExp, value: string | undefined) =>
+  value !== undefined && pattern.test(value)
+
+type PathCheck = (rest: readonly string[]) => string | null
+
+const pinnedFile: PathCheck = ([ref, ...path]) => {
+  if (!isPinned(ref)) {
+    return UNPINNED
   }
 
-  return view !== undefined && GITHUB_PINNED_VIEWS.has(view)
-    ? null
-    : 'link to a file at a tag or SHA, an issue, a pull request, a commit or a discussion'
+  return path.length > 0 ? null : NOT_A_GITHUB_TARGET
+}
+
+const pinnedTree: PathCheck = ([ref]) => (isPinned(ref) ? null : UNPINNED)
+
+const commit: PathCheck = ([sha]) => (matches(COMMIT_SHA, sha) ? null : NOT_A_GITHUB_TARGET)
+
+const numbered: PathCheck = ([id]) => (matches(ISSUE_NUMBER, id) ? null : NOT_A_GITHUB_TARGET)
+
+const GITHUB_VIEW_CHECKS = new Map<string, PathCheck>([
+  ['blob', pinnedFile],
+  ['raw', pinnedFile],
+  ['blame', pinnedFile],
+  ['tree', pinnedTree],
+  ['commit', commit],
+  ['issues', numbered],
+  ['pull', numbered],
+  ['discussions', numbered],
+])
+
+function githubLinkProblem(url: URL): string | null {
+  const [, , view = '', ...rest] = url.pathname.split('/').filter(Boolean)
+  const check = GITHUB_VIEW_CHECKS.get(view)
+
+  return check ? check(rest) : NOT_A_GITHUB_TARGET
+}
+
+function rawGithubLinkProblem(url: URL): string | null {
+  const [, , ref, ...path] = url.pathname.split('/').filter(Boolean)
+
+  if (ref !== 'refs') {
+    return pinnedFile([ref ?? '', ...path])
+  }
+
+  const [kind, ...tagged] = path
+
+  return kind === 'tags' ? pinnedFile(tagged) : UNPINNED
+}
+
+function hostProblem(url: URL): string | null {
+  if (GITHUB_HOSTS.has(url.hostname)) {
+    return githubLinkProblem(url)
+  }
+
+  return url.hostname === RAW_GITHUB_HOST ? rawGithubLinkProblem(url) : null
 }
 
 function linkProblem(link: string): string | null {
@@ -63,7 +139,7 @@ function linkProblem(link: string): string | null {
     return 'the link has no real host'
   }
 
-  return url.hostname === 'github.com' ? githubLinkProblem(url) : null
+  return hostProblem(url)
 }
 
 function commentsStartingTheirLine(comments: readonly Comment[], lines: SourceLines) {
@@ -152,6 +228,7 @@ const noComments: Rule = {
       banned:
         'Comments are banned (docs/adr/0001-no-code-comments.md): name the what; put behaviour in openspec/specs, a decision in an ADR, a host quirk in a test or an `// upstream:` note. {{file}} may keep {{allowed}} comment(s), has {{count}}.',
       malformedUpstream: 'Malformed upstream note: {{problem}}.',
+      badDirective: 'Lint directive: {{problem}}.',
       staleBaseline:
         '{{file}} has {{count}} comment(s) but lint/comment-baseline.json allows {{allowed}}: lower the baseline to {{count}}.',
     },
@@ -173,6 +250,7 @@ const noComments: Rule = {
         const { lines } = context.sourceCode
         const all = context.sourceCode.getAllComments()
         const leading = commentsStartingTheirLine(all, lines)
+        const directives = all.filter(isToolDirective)
         const notDirectives = all.filter((comment) => !isToolDirective(comment))
         const attempts = notDirectives.filter(isUpstreamAttempt)
         const comments = notDirectives.filter((comment) => !isUpstreamAttempt(comment))
@@ -183,6 +261,16 @@ const noComments: Rule = {
           .filter((note): note is { comment: Comment; problem: string } => note.problem !== null)
           .forEach(({ comment, problem }) =>
             context.report({ loc: comment.loc, messageId: 'malformedUpstream', data: { problem } }),
+          )
+
+        directives
+          .map((comment) => ({ comment, problem: directiveProblem(comment) }))
+          .filter(
+            (directive): directive is { comment: Comment; problem: string } =>
+              directive.problem !== null,
+          )
+          .forEach(({ comment, problem }) =>
+            context.report({ loc: comment.loc, messageId: 'badDirective', data: { problem } }),
           )
 
         const messageId = verdict(comments.length, allowed)

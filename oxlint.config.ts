@@ -37,7 +37,7 @@ export default defineConfig({
     'prefer-object-has-own': 'error',
     'guard-for-in': 'error',
 
-    'typescript/ban-ts-comment': ['error', { 'ts-expect-error': 'allow-with-description' }],
+    'typescript/ban-ts-comment': ['error', { 'ts-expect-error': true }],
     'typescript/consistent-type-assertions': ['error', { objectLiteralTypeAssertions: 'never' }],
     'typescript/no-dynamic-delete': 'error',
     'typescript/no-empty-object-type': 'error',
