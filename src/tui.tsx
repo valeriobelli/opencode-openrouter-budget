@@ -12,6 +12,7 @@ import {
 } from './budget.ts'
 import { type Cell, type Line, layoutDialog, listHeight } from './dialog-layout.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from './rpc.ts'
+import { isServerPluginUnreachable, rpcFailureMessage } from './rpc-failure.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
 
@@ -60,22 +61,41 @@ function applyWallet(mutate: Mutate, wallet: WalletSnapshot | null): void {
   })
 }
 
-async function fetchWallet(rpc: BudgetRpc, mutate: Mutate): Promise<void> {
+type ReportFailure = (error: unknown) => void
+
+function createWalletFailureReporter(context: TuiContext): ReportFailure {
+  return (error) => {
+    if (isServerPluginUnreachable(error)) {
+      return
+    }
+
+    context.ui.toast.show({
+      message: `OpenRouter wallet unavailable: ${rpcFailureMessage(error)}`,
+      variant: 'warning',
+    })
+  }
+}
+
+async function fetchWallet(
+  rpc: BudgetRpc,
+  mutate: Mutate,
+  reportFailure: ReportFailure,
+): Promise<void> {
   try {
     const result = await rpc.wallet({})
 
     applyWallet(mutate, result.wallet)
-  } catch {}
+  } catch (error) {
+    reportFailure(error)
+  }
 }
 
-function createWalletSubscriber(rpc: BudgetRpc, mutate: Mutate): () => Promise<void> {
-  return async () => {
-    try {
-      const result = await rpc.wallet({})
-
-      applyWallet(mutate, result.wallet)
-    } catch {}
-  }
+function createWalletSubscriber(
+  rpc: BudgetRpc,
+  mutate: Mutate,
+  reportFailure: ReportFailure,
+): () => Promise<void> {
+  return () => fetchWallet(rpc, mutate, reportFailure)
 }
 
 function createHydrator(
@@ -355,9 +375,13 @@ export default Plugin.define({
 
     const hydrate = createHydrator(rpc, mutate)
     const stopUpdated = rpc.events.on('updated', (event) => applySpendUpdate(mutate, event.data))
-    const stopWallet = rpc.events.on('wallet.updated', createWalletSubscriber(rpc, mutate))
+    const reportWalletFailure = createWalletFailureReporter(context)
+    const stopWallet = rpc.events.on(
+      'wallet.updated',
+      createWalletSubscriber(rpc, mutate, reportWalletFailure),
+    )
 
-    void fetchWallet(rpc, mutate)
+    void fetchWallet(rpc, mutate, reportWalletFailure)
 
     const isOpenRouter = () => context.ui.model.current()?.providerID === 'openrouter'
 
