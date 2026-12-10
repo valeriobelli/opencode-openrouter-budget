@@ -513,7 +513,9 @@ function onResponse(deps: ServerDeps, event: HttpResponseEvent): void {
     headers: event.response.headers,
   })
 
-  void consume(deps, event.sessionID, event.kind, split.clone, split.contentType)
+  void consume(deps, event.sessionID, event.kind, split.clone, split.contentType).catch(
+    (error: unknown) => warn(`usage capture failed: ${String(error)}`),
+  )
 }
 
 function decodeWallet(loaded: unknown): Wallet | null {
