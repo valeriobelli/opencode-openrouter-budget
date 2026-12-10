@@ -9,7 +9,7 @@
   - A host or upstream quirk gets a test. If no test can reach it, write one line directly above the code: `// upstream: <https link> <reason>`. Pin GitHub links to a tag or SHA, and fetch each link to check it before you use it.
   - A quirk in JSX, CSS, JSONC or YAML that cannot hold that note goes in an ADR.
 - Allowed comments: `upstream:` notes, tool directives (`@jsxImportSource`, `oxlint-disable…`) and the `permissions` notes in `.github/workflows/*.yml`. The `local/no-comments` oxlint rule enforces this for JS and TS.
-- ADRs are append-only. To change a decision, add a new ADR with `- Supersedes: 000N` and set the old one to `Status: Superseded by 000M`.
+- ADRs are append-only. To change a decision, add a new ADR with `- Supersedes: 000N` and set the old one to `Status: Superseded by 000M`. In place, only update the status line or a stale reference to an issue, PR, spec or ADR.
 - Before changing a symbol, `grep` for it in `docs/adr/` and keep what you find true. A change in behaviour updates the spec through an OpenSpec change.
 - When you bump `@opencode/plugin`, re-check every OpenCode `upstream:` note against the new tag and update its link; `test/upstream-links.check.ts` fails until you do.
 - Never use a comment to excuse a shortcut. Fix the shortcut, or open a GitHub issue for it.
