@@ -1,47 +1,51 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { test } from 'node:test'
-
-const root = new URL('..', import.meta.url).pathname
-const SOURCE_DIRS = ['src', 'lint', 'test']
-const OPENCODE_NOTE =
-  /\/\/ upstream: https:\/\/github\.com\/anomalyco\/opencode\/(?:blob|tree|raw|blame)\/([^/\s]+)\//g
-
-const installedPluginVersion = (): unknown => {
-  const manifest: unknown = JSON.parse(
-    readFileSync(join(root, 'node_modules/@opencode/plugin/package.json'), 'utf8'),
-  )
-
-  return typeof manifest === 'object' && manifest !== null && 'version' in manifest
-    ? manifest.version
-    : undefined
-}
-
-const sourceFiles = (): string[] =>
-  SOURCE_DIRS.flatMap((dir) =>
-    readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
-      .filter((file) => /\.(ts|tsx)$/.test(file))
-      .map((file) => join(dir, file)),
-  )
-
-const opencodeNoteTags = () =>
-  sourceFiles().flatMap((file) =>
-    [...readFileSync(join(root, file), 'utf8').matchAll(OPENCODE_NOTE)].map((match) => ({
-      file,
-      tag: match[1],
-    })),
-  )
+import {
+  installedPluginTag,
+  opencodeNotes,
+  relocateNote,
+  type OpencodeNote,
+} from '../lint/upstream-notes.ts'
 
 void test('every OpenCode upstream note links the installed @opencode/plugin version', () => {
-  const tag = `v${String(installedPluginVersion())}`
-  const notes = opencodeNoteTags()
+  const tag = installedPluginTag()
+  const notes = opencodeNotes()
 
   assert.ok(notes.length > 0, 'expected upstream notes that link anomalyco/opencode')
 
   assert.deepEqual(
-    notes.filter((note) => note.tag !== tag),
+    notes.filter((note) => note.tag !== tag).map(({ file, link }) => ({ file, link })),
     [],
-    `re-check these notes against ${tag} and update their links`,
+    `run \`pnpm run upstream:recheck\` to move these notes to ${tag}`,
   )
+})
+
+const note: OpencodeNote = {
+  file: 'src/a.ts',
+  link: 'https://github.com/anomalyco/opencode/blob/v1.0.0/a.ts#L2-L3',
+  view: 'blob',
+  tag: 'v1.0.0',
+  path: 'a.ts',
+  from: 2,
+  to: 3,
+}
+
+const previous = ['a', 'b', 'c', 'd']
+
+void test('a recheck moves a note whose cited lines moved to their new line numbers', () => {
+  assert.deepEqual(relocateNote(note, 'v2.0.0', { previous, current: ['x', 'a', 'b', 'c'] }), {
+    link: 'https://github.com/anomalyco/opencode/blob/v2.0.0/a.ts#L3-L4',
+  })
+})
+
+void test('a recheck asks for a human when the cited lines changed', () => {
+  assert.ok('problem' in relocateNote(note, 'v2.0.0', { previous, current: ['a', 'B', 'c'] }))
+})
+
+void test('a recheck asks for a human when the cited lines appear more than once', () => {
+  assert.ok('problem' in relocateNote(note, 'v2.0.0', { previous, current: ['b', 'c', 'b', 'c'] }))
+})
+
+void test('a recheck asks for a human when the cited file is gone', () => {
+  assert.ok('problem' in relocateNote(note, 'v2.0.0', { previous, current: null }))
 })

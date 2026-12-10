@@ -50,6 +50,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "fallow": "fallow --skip health && fallow health --css",
+    "upstream:recheck": "node lint/upstream-recheck.ts",
     "openspec": "OPENSPEC_TELEMETRY=0 OPENSPEC_NO_COMPLETIONS=1 OPENSPEC_NO_UPDATE_CHECK=1 openspec",
     "specs": "OPENSPEC_TELEMETRY=0 OPENSPEC_NO_COMPLETIONS=1 OPENSPEC_NO_UPDATE_CHECK=1 openspec validate --all --strict --no-interactive",
     "test": "pnpm run build && node --test --conditions=browser 'test/*.ts'",
