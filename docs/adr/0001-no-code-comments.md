@@ -27,7 +27,7 @@ Only reasons carry information. Next to code they are hard to find, nobody revie
   - the status line;
   - a reference to an issue, PR, spec or other ADR that has gone stale, such as a gap that a closed issue tracked. Point it at where the fact lives now, or say which issue resolved it;
   - a file path or symbol name that a rename or move changed, when the decision itself still holds.
-- A pinned link in an ADR records what the decision was made against. It is not moved to a new tag; if the upstream fact changes, the decision is revisited in a new ADR.
+- An ADR does not link host code at a tag. The host fact it rests on lives in the `upstream:` note on the code that relies on it, which moves with `@opencode/plugin`; the ADR points to that code. `test/upstream-links.check.ts` checks this. When a re-check shows that the fact changed, the decision is revisited in a new ADR.
 - Fix a shortcut, or open a GitHub issue for it. Never excuse it in a comment.
 - Allowed comments, and no others:
   - `upstream:` notes;

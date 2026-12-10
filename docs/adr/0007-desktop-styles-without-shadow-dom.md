@@ -5,7 +5,7 @@
 
 ## Context
 
-`ctx.add(Style, css)` (`addPanel` in `src/gui/panel.tsx`) adds `src/gui/panel.css` to the host document while the plugin is loaded ([`Style` registry at v2.4.4](https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/registries.ts#L1081-L1090)). There is no Shadow DOM, so the plugin's rules and custom properties share one document with the host's.
+`addPanel` (`src/gui/panel.tsx`) adds `src/gui/panel.css` to the host document while the plugin is loaded; the `upstream:` note above `ctx.add(Style, css)` links the host code. There is no Shadow DOM, so the plugin's rules and custom properties share one document with the host's.
 
 ## Decision
 

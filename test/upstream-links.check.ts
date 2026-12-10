@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import {
   installedPluginTag,
   opencodeNotes,
   relocateNote,
+  repoRoot,
   type OpencodeNote,
 } from '../lint/upstream-notes.ts'
 
@@ -18,6 +21,22 @@ void test('every OpenCode upstream note links the installed @opencode/plugin ver
     [],
     `run \`pnpm run upstream:recheck\` to move these notes to ${tag}`,
   )
+})
+
+const PINNED_OPENCODE_LINK =
+  /https:\/\/(?:github\.com\/anomalyco\/opencode\/(?:blob|tree|raw|blame)|raw\.githubusercontent\.com\/anomalyco\/opencode)\/[^/\s)]+\/\S*/g
+
+void test('no ADR links OpenCode code at a tag, so the version lives only in upstream notes', () => {
+  const adrDir = join(repoRoot, 'docs/adr')
+  const links = readdirSync(adrDir)
+    .filter((file) => file.endsWith('.md'))
+    .flatMap((file) =>
+      [...readFileSync(join(adrDir, file), 'utf8').matchAll(PINNED_OPENCODE_LINK)].map(
+        ([link]) => `${file}: ${link}`,
+      ),
+    )
+
+  assert.deepEqual(links, [], 'move the host fact to an upstream note on the code that uses it')
 })
 
 const note: OpencodeNote = {

@@ -260,6 +260,7 @@ export function addPanel(deps: ViewDeps): void {
     closable: 'compact',
   }
 
+  // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/gui/registries.ts#L1081-L1090 Style adds the CSS to the host document, shared with the host's own rules
   ctx.add(Style, css)
 
   ctx.add(Panel, {
