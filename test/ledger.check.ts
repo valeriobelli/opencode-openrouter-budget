@@ -34,16 +34,41 @@ const fullLedgerEntries = Array.from({ length: 1000 }, (_, index) => ({
   generationID: `gen-${index}`,
 }))
 
+const byokEraEntries = fullLedgerEntries.map((entry, index) => ({
+  ...entry,
+  byokCost: index < 7 ? null : 0,
+}))
+const byokCountSeededAtCapEntries = [
+  ...fullLedgerEntries.slice(1),
+  { ...legacyEntry, ts: 2000, generationID: 'gen-2000', byokCost: null },
+]
+
 const fullLegacyID = 'ses_full_legacy'
+const belowCapLegacyID = 'ses_below_cap_legacy'
 const fullByokID = 'ses_full_byok'
+const byokCountSeededAtCapID = 'ses_byok_count_seeded_at_cap'
 const countedID = 'ses_counted'
 
 const store = new Map<string, unknown>([
   [`spend/${sessionID}`, legacy],
   [`spend/${fullLegacyID}`, { ...legacy, sessionID: fullLegacyID, entries: fullLedgerEntries }],
   [
+    `spend/${belowCapLegacyID}`,
+    { ...legacy, sessionID: belowCapLegacyID, entries: fullLedgerEntries.slice(1) },
+  ],
+  [
     `spend/${fullByokID}`,
-    { ...legacy, sessionID: fullByokID, byokUSD: 0, unknownBYOK: 7, entries: fullLedgerEntries },
+    { ...legacy, sessionID: fullByokID, byokUSD: 0, unknownBYOK: 7, entries: byokEraEntries },
+  ],
+  [
+    `spend/${byokCountSeededAtCapID}`,
+    {
+      ...legacy,
+      sessionID: byokCountSeededAtCapID,
+      byokUSD: 0,
+      unknownBYOK: 1001,
+      entries: byokCountSeededAtCapEntries,
+    },
   ],
   [
     `spend/${countedID}`,
@@ -53,7 +78,7 @@ const store = new Map<string, unknown>([
       byokUSD: 0,
       unknownBYOK: 7,
       requests: 1500,
-      entries: fullLedgerEntries,
+      entries: byokEraEntries,
     },
   ],
   ['wallet', 'corrupt'],
@@ -187,21 +212,48 @@ assert.equal(fullByok.requestsLowerBound, true)
 assert.equal(fullByok.unknownBYOK, 7)
 assert.equal(fullByok.unknownBYOKLowerBound, false)
 
+const byokCountSeededAtCap = (await summary(byokCountSeededAtCapID)).session
+
+assert.equal(byokCountSeededAtCap.requests, 1000)
+assert.equal(byokCountSeededAtCap.requestsLowerBound, true)
+assert.equal(byokCountSeededAtCap.unknownBYOK, 1001)
+assert.equal(byokCountSeededAtCap.unknownBYOKLowerBound, true)
+
+const belowCapLegacy = (await summary(belowCapLegacyID)).session
+
+assert.equal(belowCapLegacy.requests, 999)
+assert.equal(belowCapLegacy.requestsLowerBound, false)
+assert.equal(belowCapLegacy.unknownBYOK, 999)
+assert.equal(belowCapLegacy.unknownBYOKLowerBound, false)
+
+const belowCapReachesCap = await capture({ cost: 0.01, is_byok: false }, belowCapLegacyID)
+
+assert.equal(belowCapReachesCap.requests, 1000)
+assert.equal(belowCapReachesCap.requestsLowerBound, false)
+assert.equal(belowCapReachesCap.unknownBYOKLowerBound, false)
+
 const afterCap = await capture({ cost: 0.01, is_byok: false }, fullLegacyID)
 
 assert.equal(afterCap.requests, 1001)
 assert.equal(afterCap.requestsLowerBound, true)
 assert.equal(afterCap.unknownBYOKLowerBound, true)
 
-const reloadedFullLegacy = store.get(`spend/${fullLegacyID}`)
+const storedFullLegacy = store.get(`spend/${fullLegacyID}`)
 
 assert.ok(
-  typeof reloadedFullLegacy === 'object' &&
-    reloadedFullLegacy !== null &&
-    'entries' in reloadedFullLegacy &&
-    Array.isArray(reloadedFullLegacy.entries),
+  typeof storedFullLegacy === 'object' &&
+    storedFullLegacy !== null &&
+    'entries' in storedFullLegacy &&
+    Array.isArray(storedFullLegacy.entries),
 )
-assert.equal(reloadedFullLegacy.entries.length, 1000)
+assert.equal(storedFullLegacy.entries.length, 1000)
+
+assert.partialDeepStrictEqual(storedFullLegacy, {
+  requests: 1001,
+  requestsLowerBound: true,
+  unknownBYOK: 1000,
+  unknownBYOKLowerBound: true,
+})
 
 const counted = await capture({ cost: 0.01, is_byok: false }, countedID)
 
@@ -230,6 +282,19 @@ failingSave = undefined
 
 if (typeof cleanup === 'function') {
   await cleanup()
+}
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+const cleanupAfterRestart = await plugin.setup(fakeCtx as unknown as SetupArg)
+
+const fullLegacyAfterRestart = (await summary(fullLegacyID)).session
+
+assert.equal(fullLegacyAfterRestart.requests, 1001)
+assert.equal(fullLegacyAfterRestart.requestsLowerBound, true)
+assert.equal(fullLegacyAfterRestart.unknownBYOKLowerBound, true)
+
+if (typeof cleanupAfterRestart === 'function') {
+  await cleanupAfterRestart()
 }
 
 console.log('ledger tests passed')

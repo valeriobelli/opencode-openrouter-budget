@@ -130,8 +130,20 @@ function byokTotalsOf(ledger: StoredLedger) {
   return {
     byokUSD: ledger.byokUSD,
     unknownBYOK: ledger.unknownBYOK,
-    unknownBYOKLowerBound: ledger.unknownBYOKLowerBound ?? false,
+    unknownBYOKLowerBound:
+      ledger.unknownBYOKLowerBound ??
+      unknownBYOKSeededFromCappedEntries(ledger, ledger.unknownBYOK),
   }
+}
+
+function unknownBYOKSeededFromCappedEntries(ledger: StoredLedger, unknownBYOK: number): boolean {
+  if (ledger.requests !== undefined || keptEveryRequest(ledger)) {
+    return false
+  }
+
+  const keptUnknown = ledger.entries.filter((entry) => entry.byokCost === null).length
+
+  return unknownBYOK - keptUnknown >= MAX_ENTRIES
 }
 
 function requestCountOf(ledger: StoredLedger) {

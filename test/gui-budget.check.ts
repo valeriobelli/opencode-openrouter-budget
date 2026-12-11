@@ -22,6 +22,7 @@ import {
   tightestBudgetShare,
   toneFor,
   totalsFromSummary,
+  unknownByokCount,
   walletDetailLines,
   type SessionTotals,
 } from '../src/budget.ts'
@@ -178,6 +179,7 @@ const legacyTotals = {
 assert.equal(pillLabel(legacyTotals), '$0.1932 · ≥1000 req')
 assert.equal(sessionLine(legacyTotals), 'Session total $0.1932 · ≥1000 req')
 assert.equal(splitLine(legacyTotals), 'OpenRouter $0.1832 + BYOK $0.0100 (≥1000 unknown)')
+assert.equal(unknownByokCount(legacyTotals), '≥1000 unknown')
 
 assert.equal(lastCostDetail(null, 0.01), undefined, 'no cost')
 assert.equal(lastCostDetail(0.0581, null), '$0.0581 + BYOK unknown')

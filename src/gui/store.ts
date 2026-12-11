@@ -100,7 +100,11 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
       const stopUpdated = contract.events.on('updated', (event) => {
         const { sessionID, ...totals } = event.data
 
-        setState('sessions', sessionID, totals)
+        setState('sessions', sessionID, {
+          ...totals,
+          requestsLowerBound: totals.requestsLowerBound ?? false,
+          unknownBYOKLowerBound: totals.unknownBYOKLowerBound ?? false,
+        })
 
         for (const listener of listeners) {
           listener(event.data)

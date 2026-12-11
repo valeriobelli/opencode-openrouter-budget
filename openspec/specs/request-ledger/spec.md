@@ -58,7 +58,7 @@ The server SHALL record no request and report no error when reading its copy of 
 
 ### Requirement: Each capture updates the ledger and is announced
 
-For each captured response, the server SHALL record a request (time, role, model, cost, BYOK cost, input and output tokens, generation ID) in the session's ledger, update the session's OpenRouter spend, BYOK spend and unknown BYOK count, and send a live update to the connected TUI and desktop GUI. The update SHALL carry the session, the new totals, the model, cost and BYOK cost of the new request, and the request count.
+For each captured response, the server SHALL record a request (time, role, model, cost, BYOK cost, input and output tokens, generation ID) in the session's ledger, update the session's OpenRouter spend, BYOK spend, unknown BYOK count and request count, and send a live update to the connected TUI and desktop GUI. The update SHALL carry the session, the new totals, the model, cost and BYOK cost of the new request, and the request count.
 
 #### Scenario: Request captured
 
@@ -142,7 +142,7 @@ The server SHALL load a session stored before the plugin counted every request, 
 
 The TUI and the desktop GUI SHALL show a request count that is marked as a lower bound with a `≥` prefix.
 
-#### Scenario: Lower-bound request count in the TUI sidebar and the desktop pill
+#### Scenario: Lower-bound request count in the pill and the session line
 
 - **WHEN** a session has 1000 requests marked as a lower bound and a total of $0.1932
 - **THEN** the pill reads `$0.1932 · ≥1000 req`
