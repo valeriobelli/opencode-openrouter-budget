@@ -22,6 +22,7 @@ import {
   tightestBudgetShare,
   toneFor,
   totalsFromSummary,
+  unknownByokCount,
   walletDetailLines,
   type SessionTotals,
 } from '../src/budget.ts'
@@ -167,6 +168,19 @@ assert.equal(
   'OpenRouter $0.1832 + BYOK $0.0100 (2 unknown)',
 )
 
+const legacyTotals = {
+  ...totals,
+  unknownBYOK: 1000,
+  unknownBYOKLowerBound: true,
+  requests: 1000,
+  requestsLowerBound: true,
+}
+
+assert.equal(pillLabel(legacyTotals), '$0.1932 · ≥1000 req')
+assert.equal(sessionLine(legacyTotals), 'Session total $0.1932 · ≥1000 req')
+assert.equal(splitLine(legacyTotals), 'OpenRouter $0.1832 + BYOK $0.0100 (≥1000 unknown)')
+assert.equal(unknownByokCount(legacyTotals), '≥1000 unknown')
+
 assert.equal(lastCostDetail(null, 0.01), undefined, 'no cost')
 assert.equal(lastCostDetail(0.0581, null), '$0.0581 + BYOK unknown')
 assert.equal(lastCostDetail(0.0581, 0.01), 'total $0.0681')
@@ -207,10 +221,12 @@ assert.deepEqual(totalsFromSummary(summaryOf([])), {
   totalUSD: 0.42,
   byokUSD: 0.08,
   unknownBYOK: 1,
+  unknownBYOKLowerBound: false,
   lastModel: null,
   lastCost: null,
   lastByokCost: null,
   requests: 2,
+  requestsLowerBound: false,
 })
 
 assert.deepEqual(
@@ -219,10 +235,12 @@ assert.deepEqual(
     totalUSD: 0.42,
     byokUSD: 0.08,
     unknownBYOK: 1,
+    unknownBYOKLowerBound: false,
     lastModel: 'a/m',
     lastCost: 0.32,
     lastByokCost: null,
     requests: 2,
+    requestsLowerBound: false,
   },
   'last entry; absent byokCost → null',
 )

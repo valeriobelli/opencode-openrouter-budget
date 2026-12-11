@@ -242,7 +242,40 @@ async function testAbortedSummaryDoesNotMarkUnavailable() {
   harness.dispose()
 }
 
+async function testUpdateWithoutLowerBoundMarksClearsStaleMarks() {
+  const initial = fakeClient()
+  const harness = createHarness(initial)
+
+  await flush()
+
+  const update = {
+    sessionID: 's1',
+    totalUSD: 0.12,
+    byokUSD: 0,
+    unknownBYOK: 1000,
+    lastModel: 'm',
+    lastCost: 0.12,
+    lastByokCost: null,
+    requests: 1000,
+  }
+
+  initial.contract.emit('updated', {
+    ...update,
+    requestsLowerBound: true,
+    unknownBYOKLowerBound: true,
+  })
+  assert.equal(harness.store.session('s1')?.requestsLowerBound, true)
+
+  initial.contract.emit('updated', { ...update, requests: 1001 })
+
+  assert.equal(harness.store.session('s1')?.requestsLowerBound, false)
+  assert.equal(harness.store.session('s1')?.unknownBYOKLowerBound, false)
+
+  harness.dispose()
+}
+
 await testRefreshClearsStaleReason()
+await testUpdateWithoutLowerBoundMarksClearsStaleMarks()
 await testOutOfOrderWalletReplyIsDropped()
 await testStaleClientRejectionAndGenerationBump()
 await testAbortedSummaryDoesNotMarkUnavailable()

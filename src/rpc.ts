@@ -49,6 +49,9 @@ export const SessionLedgerSchema = Schema.Struct({
   totalUSD: Schema.Number,
   byokUSD: Schema.optional(Schema.Number),
   unknownBYOK: Schema.optional(Schema.Number),
+  unknownBYOKLowerBound: Schema.optional(Schema.Boolean),
+  requests: Schema.optional(Schema.Number),
+  requestsLowerBound: Schema.optional(Schema.Boolean),
   entries: Schema.Array(CostEntrySchema),
 })
 
@@ -63,7 +66,9 @@ const SummaryOutput = Schema.Struct({
     totalUSD: Schema.Number,
     byokUSD: Schema.Number,
     unknownBYOK: Schema.Number,
+    unknownBYOKLowerBound: Schema.optional(Schema.Boolean),
     requests: Schema.Number,
+    requestsLowerBound: Schema.optional(Schema.Boolean),
   }),
   entries: Schema.Array(CostEntrySchema),
   wallet: Schema.NullOr(WalletSchema),
@@ -84,6 +89,8 @@ const UpdatedEvent = Schema.Struct({
   lastCost: Schema.NullOr(Schema.Number),
   lastByokCost: Schema.NullOr(Schema.Number),
   requests: Schema.Number,
+  requestsLowerBound: Schema.optional(Schema.Boolean),
+  unknownBYOKLowerBound: Schema.optional(Schema.Boolean),
 })
 
 const WalletUpdatedEvent = Schema.Struct({
@@ -122,6 +129,9 @@ export type CostEntry = DeepMutable<typeof CostEntrySchema.Type>
 export type SessionLedger = DeepMutable<typeof SessionLedgerSchema.Type> & {
   byokUSD: number
   unknownBYOK: number
+  unknownBYOKLowerBound: boolean
+  requests: number
+  requestsLowerBound: boolean
 }
 export type SummaryResult = typeof SummaryOutput.Type
 export type UpdatedEvent = typeof UpdatedEvent.Type
