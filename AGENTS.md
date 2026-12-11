@@ -22,8 +22,7 @@ Why: `docs/adr/0001-no-code-comments.md`. `pnpm run lint` and `pnpm run test` re
 
 - Product behaviour lives in OpenSpec specs in `openspec/specs/<capability>/spec.md`, written as behaviour contracts: what users and other systems observe. A spec names no tests, code symbols, files or issues; known defects live in GitHub issues.
 - Test names describe the behaviour they check. Before archiving an OpenSpec change, run the `openspec-verify-change` skill.
-- Change behaviour through an OpenSpec change. A change is usually proposed and reviewed in its own PR, then applied and archived later. It may go through every step in one PR only if the PR shows each step: its description lists the change's spec deltas and how they were applied and verified.
-- Archiving merges the deltas into `openspec/specs/`. Then delete the change's folder from `openspec/changes/archive/` in the same PR: the specs hold the behaviour and the PR is the record. Run `pnpm run format` after `archive`.
+- Change behaviour through an OpenSpec change: propose it, apply it, then archive it in the same PR. Run `pnpm run format` after `archive`.
 - Run OpenSpec only as `pnpm openspec …`. Never use a global `openspec` binary: the script pins the version and turns off telemetry, completion tips and update checks. The generated skills call bare `openspec`; run those commands through `pnpm openspec`.
 - The repo ships every OpenSpec workflow skill (13 in `.agents/skills/`). `pnpm openspec update` installs the workflows of your global OpenSpec profile, so a `core` profile deletes six of them. After an update, check `git status` and restore any deleted `.agents/skills/` files.
 - `pnpm run specs` validates every spec; `pnpm run check` runs it.
