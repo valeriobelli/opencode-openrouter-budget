@@ -20,6 +20,7 @@ Session total $0.1832 · 3 req
 OpenRouter $0.0000 + BYOK $0.1832
 Last: z-ai/glm-5.3 · total $0.0581
 $70.31 key left (weekly)
+Effective budget (api_key): $9.58 left
 Global: $392.08 left
 ```
 
@@ -36,6 +37,9 @@ Global: $392.08 left
 - `key left` — the key's remaining budget and its reset period, from
   [`GET /api/v1/key`](https://openrouter.ai/docs/limits)
   (`limit_remaining`, `limit_reset`)
+- `Effective budget` — the budget that blocks requests first (guardrail,
+  workspace or key limit) and its remaining amount, from the same endpoint
+  (`effective_budget`). Shown only when such a budget applies to the key.
 - `Global` — remaining account credits, shown **only** when the API key can
   read them (e.g. the workspace admin). Member keys see nothing here.
 
