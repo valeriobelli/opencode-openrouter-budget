@@ -23,6 +23,7 @@ None.
 ## Impact
 
 - `src/index.ts`: `pollWallet` and `loadWallet` report storage failures with `warn`.
-- `src/tui.tsx`: `fetchWallet` and `createWalletSubscriber` report failures through `createWalletFailureReporter`.
-- `src/rpc-failure.ts` (new): classifies OpenCode RPC failures and formats their message.
-- `test/rpc-failure.check.ts` (new).
+- `src/tui.tsx`: the first wallet load and each `wallet.updated` load go through one `createWalletLoader`.
+- `src/wallet-loader.ts` (new): loads the wallet and reports failures through an injected toast.
+- `src/rpc-failure.ts` (new): turns an OpenCode RPC failure into the toast message, or none when the server does not serve the wallet.
+- `test/rpc-failure.check.ts` and `test/wallet-storage.check.ts` (new).

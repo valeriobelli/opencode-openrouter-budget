@@ -12,7 +12,7 @@ import {
 } from './budget.ts'
 import { type Cell, type Line, layoutDialog, listHeight } from './dialog-layout.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from './rpc.ts'
-import { isServerPluginUnreachable, rpcFailureMessage } from './rpc-failure.ts'
+import { createWalletLoader } from './wallet-loader.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
 
@@ -61,43 +61,6 @@ function applyWallet(mutate: Mutate, wallet: WalletSnapshot | null): void {
   mutate((draft) => {
     draft.wallet = wallet
   })
-}
-
-type ReportFailure = (error: unknown) => void
-
-function createWalletFailureReporter(context: TuiContext): ReportFailure {
-  return (error) => {
-    if (isServerPluginUnreachable(error)) {
-      return
-    }
-
-    context.ui.toast.show({
-      message: `OpenRouter wallet unavailable: ${rpcFailureMessage(error)}`,
-      variant: 'warning',
-    })
-  }
-}
-
-async function fetchWallet(
-  rpc: BudgetRpc,
-  mutate: Mutate,
-  reportFailure: ReportFailure,
-): Promise<void> {
-  try {
-    const result = await rpc.wallet({})
-
-    applyWallet(mutate, result.wallet)
-  } catch (error) {
-    reportFailure(error)
-  }
-}
-
-function createWalletSubscriber(
-  rpc: BudgetRpc,
-  mutate: Mutate,
-  reportFailure: ReportFailure,
-): () => Promise<void> {
-  return () => fetchWallet(rpc, mutate, reportFailure)
 }
 
 function createHydrator(
@@ -377,13 +340,14 @@ export default Plugin.define({
 
     const hydrate = createHydrator(rpc, mutate)
     const stopUpdated = rpc.events.on('updated', (event) => applySpendUpdate(mutate, event.data))
-    const reportWalletFailure = createWalletFailureReporter(context)
-    const stopWallet = rpc.events.on(
-      'wallet.updated',
-      createWalletSubscriber(rpc, mutate, reportWalletFailure),
-    )
+    const loadWallet = createWalletLoader({
+      readWallet: () => rpc.wallet({}),
+      setWallet: (wallet) => applyWallet(mutate, wallet),
+      showToast: (toast) => context.ui.toast.show(toast),
+    })
+    const stopWallet = rpc.events.on('wallet.updated', loadWallet)
 
-    void fetchWallet(rpc, mutate, reportWalletFailure)
+    void loadWallet()
 
     const isOpenRouter = () => context.ui.model.current()?.providerID === 'openrouter'
 
