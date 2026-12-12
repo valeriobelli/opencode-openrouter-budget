@@ -208,3 +208,12 @@ The budget tone SHALL follow the smaller remaining share of the key limit and th
 
 - **WHEN** the tightest share is exactly 20%, or exactly 5%
 - **THEN** the tone is neutral at 20% and warning at 5%
+
+### Requirement: Clients get the stored wallet from the start
+
+The server SHALL read the stored wallet before it answers any wallet request, so a client that loads the wallet while the server starts gets the stored wallet.
+
+#### Scenario: Wallet load while the server starts
+
+- **WHEN** a wallet with the expected shape is stored and a client loads the wallet as soon as the server accepts requests
+- **THEN** the client gets the stored wallet
