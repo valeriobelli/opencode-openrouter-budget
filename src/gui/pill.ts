@@ -5,21 +5,23 @@ import {
   type ComposerPillView,
   type MountedSession,
 } from '@opencode/plugin/gui'
+import { hasText } from '../known.ts'
 import type { WalletSnapshot } from '../rpc.ts'
 import {
-  budgetTone,
-  effectiveLeft,
-  effectiveTone,
-  globalLeft,
-  hasText,
-  keyLeft,
-  keyTone,
   lastCostDetail,
   pillLabel,
   splitLine,
   unknownByokCount,
   type SessionTotals,
-} from '../budget.ts'
+} from '../session-lines.ts'
+import {
+  budgetTone,
+  effectiveLeft,
+  effectiveTone,
+  globalLeft,
+  keyLeft,
+  keyTone,
+} from '../wallet-budget.ts'
 import type { GuiContext } from './definition.ts'
 import { refreshWithToast, type BudgetStore } from './store.ts'
 

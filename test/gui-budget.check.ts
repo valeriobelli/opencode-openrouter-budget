@@ -1,4 +1,17 @@
 import assert from 'node:assert/strict'
+import type { SummaryResult, WalletSnapshot } from '../src/rpc.ts'
+import {
+  entryByok,
+  entryCost,
+  lastCostDetail,
+  pillLabel,
+  sessionLine,
+  shouldHydrate,
+  splitLine,
+  totalsFromSummary,
+  unknownByokCount,
+  type SessionTotals,
+} from '../src/session-lines.ts'
 import {
   budgetTone,
   byokCountedNote,
@@ -6,27 +19,16 @@ import {
   effectiveLeft,
   effectiveShare,
   effectiveTone,
-  entryByok,
-  entryCost,
   globalBudgetLine,
   globalLeft,
   keyBudgetLine,
   keyLeft,
   keyShare,
   keyTone,
-  lastCostDetail,
-  pillLabel,
-  sessionLine,
-  shouldHydrate,
-  splitLine,
   tightestBudgetShare,
   toneFor,
-  totalsFromSummary,
-  unknownByokCount,
   walletDetailLines,
-  type SessionTotals,
-} from '../src/budget.ts'
-import type { SummaryResult, WalletSnapshot } from '../src/rpc.ts'
+} from '../src/wallet-budget.ts'
 
 type Entry = SummaryResult['entries'][number]
 

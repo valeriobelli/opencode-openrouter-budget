@@ -1,17 +1,15 @@
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
-import { useTerminalDimensions } from '@opentui/solid'
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
+import { Show, createEffect } from 'solid-js'
+import { CostContract, type UpdatedEvent, type WalletSnapshot } from './rpc.ts'
 import {
-  globalBudgetLine,
-  keyBudgetLine,
   lastCostDetail,
   sessionLine,
   splitLine,
   totalsFromSummary,
   type SessionTotals,
-} from './budget.ts'
-import { type Cell, type Line, layoutDialog, listHeight } from './dialog-layout.ts'
-import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from './rpc.ts'
+} from './session-lines.ts'
+import { createDialogOpener } from './tui-dialog.tsx'
+import { globalBudgetLine, keyBudgetLine } from './wallet-budget.ts'
 import { createWalletLoader } from './wallet-loader.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
@@ -61,10 +59,7 @@ function applyWallet(mutate: Mutate, wallet: WalletSnapshot | null): void {
   })
 }
 
-function createHydrator(
-  rpc: Pick<BudgetRpc, 'summary'>,
-  mutate: Mutate,
-): (sessionID: string) => void {
+function createHydrator(rpc: BudgetRpc, mutate: Mutate): (sessionID: string) => void {
   const hydrated = new Set<string>()
   const hydrating = new Set<string>()
 
@@ -95,69 +90,6 @@ function createHydrator(
 
     hydrating.add(sessionID)
     void loadSession(sessionID)
-  }
-}
-
-function createRefresher(
-  deps: { rpc: BudgetRpc; context: TuiContext },
-  setSummary: (update: (prev: SummaryResult) => SummaryResult) => SummaryResult,
-): () => Promise<void> {
-  return async () => {
-    try {
-      const result = await deps.rpc.refresh({})
-
-      setSummary((prev) => ({ ...prev, wallet: result.wallet }))
-    } catch (error) {
-      deps.context.ui.toast.show({
-        message: `Wallet refresh failed: ${String(error)}`,
-        variant: 'error',
-      })
-    }
-  }
-}
-
-async function summaryOrErrorToast(
-  deps: { rpc: BudgetRpc; context: TuiContext },
-  sessionID?: string,
-): Promise<SummaryResult | null> {
-  try {
-    return await deps.rpc.summary({ sessionID: sessionID ?? '' })
-  } catch (error) {
-    deps.context.ui.toast.show({
-      message: `OpenRouter budget unavailable: ${String(error)}`,
-      variant: 'error',
-    })
-
-    return null
-  }
-}
-
-function createDialogOpener(deps: { rpc: BudgetRpc; context: TuiContext }): () => Promise<void> {
-  return async () => {
-    const route = deps.context.ui.router.current()
-    const sessionID = route.type === 'session' ? route.sessionID : undefined
-    const initial = await summaryOrErrorToast(deps, sessionID)
-
-    if (!initial) {
-      return
-    }
-
-    const [summary, setSummary] = createSignal<SummaryResult>(initial)
-    const refresh = createRefresher(deps, setSummary)
-
-    deps.context.ui.dialog.show(
-      () => (
-        <CostDialog
-          summary={summary()}
-          onRefresh={() => void refresh()}
-          onClose={() => deps.context.ui.dialog.clear()}
-        />
-      ),
-      () => {},
-    )
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/plugin/api.tsx#L352-L353 show() calls replace()
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L477-L478 replace() resets size and centring
-    deps.context.ui.dialog.set({ size: 'xlarge', centered: true })
   }
 }
 
@@ -208,123 +140,51 @@ function LastLine(props: { session: SessionTotals; fg: string }) {
   )
 }
 
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L26 side padding of OpenCode's own dialogs
-const DIALOG_PADDING = 3
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L31 xlarge width, used until the dialog measures itself
-const XLARGE_WIDTH = 116
+function addSidebarSlot(
+  context: TuiContext,
+  state: StoreState,
+  hydrate: (sessionID: string) => void,
+): () => void {
+  const isOpenRouter = () => context.ui.model.current()?.providerID === 'openrouter'
 
-interface ScrollBoxSlice {
-  scrollBy(delta: number): void
-  scrollTo(position: number): void
+  return context.ui.slot({
+    append: 'sidebar.content',
+    render: (props) => {
+      const session = () => state.sessions[props.sessionID]
+
+      createEffect(() => {
+        if (!isOpenRouter() || session()) {
+          return
+        }
+
+        hydrate(props.sessionID)
+      })
+
+      return (
+        <Show when={isOpenRouter()} fallback={<box />}>
+          <SidebarBlock session={session()} wallet={state.wallet} />
+        </Show>
+      )
+    },
+  })
 }
 
-function tonePalette(theme: TuiContext['theme']) {
-  return {
-    heading: theme.text.muted,
-    base: theme.text.base,
-    muted: theme.text.muted,
-    faint: theme.text.faint,
-    warning: theme.text.feedback.warning.base,
-  }
-}
-
-type Palette = ReturnType<typeof tonePalette>
-
-function CellText(props: { cell: Cell; palette: Palette }) {
-  return (
-    <text fg={props.palette[props.cell.tone]} wrapMode="none">
-      {props.cell.tone === 'heading' ? <strong>{props.cell.text}</strong> : props.cell.text}
-    </text>
-  )
-}
-
-function LineView(props: { line: Line; palette: Palette }) {
-  return (
-    <box flexDirection="row" height={1}>
-      <For each={props.line}>{(cell) => <CellText cell={cell} palette={props.palette} />}</For>
-    </box>
-  )
-}
-
-function Lines(props: { lines: readonly Line[]; palette: Palette }) {
-  return <For each={props.lines}>{(line) => <LineView line={line} palette={props.palette} />}</For>
-}
-
-function CostDialog(props: { summary: SummaryResult; onRefresh: () => void; onClose: () => void }) {
-  const context = usePlugin()
-  const terminal = useTerminalDimensions()
-  const palette = tonePalette(context.theme)
-  const [measured, setMeasured] = createSignal<number | null>(null)
-  const dialogWidth = () => measured() ?? Math.min(XLARGE_WIDTH, terminal().width - 2)
-  const layout = createMemo(() =>
-    layoutDialog(props.summary, {
-      width: dialogWidth() - DIALOG_PADDING * 2,
-      now: Date.now(),
-    }),
-  )
-  const height = () => listHeight(layout(), terminal().height)
-  let list: ScrollBoxSlice | undefined
-
+function addBudgetCommand(context: TuiContext, openCostDialog: () => Promise<void>): void {
   context.keymap.layer(() => ({
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L390 an open dialog switches input to modal mode
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/tui/context.ts#L441 a layer without a mode runs only in base
-    mode: 'modal',
+    mode: 'global',
     commands: [
       {
-        id: 'openrouter-budget.dialog.refresh',
-        title: 'Refresh wallet',
-        bind: 'r',
-        run: () => props.onRefresh(),
-      },
-      { title: 'Scroll requests up', bind: 'up', run: () => list?.scrollBy(-1) },
-      { title: 'Scroll requests down', bind: 'down', run: () => list?.scrollBy(1) },
-      { title: 'Previous page of requests', bind: 'pageup', run: () => list?.scrollBy(-height()) },
-      { title: 'Next page of requests', bind: 'pagedown', run: () => list?.scrollBy(height()) },
-      { title: 'Newest request', bind: 'home', run: () => list?.scrollTo(0) },
-      {
-        title: 'Oldest request',
-        bind: 'end',
-        run: () => list?.scrollTo(Number.POSITIVE_INFINITY),
+        id: 'openrouter-budget.show',
+        title: 'OpenRouter budget',
+        group: 'OpenRouter',
+        palette: true,
+        slash: { name: 'openrouter-budget' },
+        suggested: true,
+        run: () => void openCostDialog(),
       },
     ],
+    bindings: ['openrouter-budget.show'],
   }))
-
-  return (
-    <box
-      paddingLeft={DIALOG_PADDING}
-      paddingRight={DIALOG_PADDING}
-      paddingBottom={1}
-      onSizeChange={function () {
-        setMeasured(this.width)
-      }}
-    >
-      <box flexDirection="row" justifyContent="space-between">
-        <text fg={palette.base} wrapMode="none">
-          <strong>OpenRouter budget</strong>
-        </text>
-        <text fg={palette.muted} wrapMode="none" onMouseUp={() => props.onClose()}>
-          esc
-        </text>
-      </box>
-      <text> </text>
-      <Lines lines={layout().summary} palette={palette} />
-      <text> </text>
-      <LineView line={layout().requestsHeading} palette={palette} />
-      <Show when={layout().tableHeader}>
-        {(header) => <LineView line={header()} palette={palette} />}
-      </Show>
-      <scrollbox
-        ref={(element) => {
-          list = element
-        }}
-        height={height()}
-      >
-        <Lines lines={layout().requests} palette={palette} />
-      </scrollbox>
-      <text> </text>
-      <Lines lines={layout().footer} palette={palette} />
-    </box>
-  )
 }
 
 export default Plugin.define({
@@ -347,46 +207,11 @@ export default Plugin.define({
 
     void loadWallet()
 
-    const isOpenRouter = () => context.ui.model.current()?.providerID === 'openrouter'
-
-    const stopSlot = context.ui.slot({
-      append: 'sidebar.content',
-      render: (props) => {
-        const session = () => state.sessions[props.sessionID]
-
-        createEffect(() => {
-          if (!isOpenRouter() || session()) {
-            return
-          }
-
-          hydrate(props.sessionID)
-        })
-
-        return (
-          <Show when={isOpenRouter()} fallback={<box />}>
-            <SidebarBlock session={session()} wallet={state.wallet} />
-          </Show>
-        )
-      },
-    })
+    const stopSlot = addSidebarSlot(context, state, hydrate)
 
     const openCostDialog = createDialogOpener({ rpc, context })
 
-    context.keymap.layer(() => ({
-      mode: 'global',
-      commands: [
-        {
-          id: 'openrouter-budget.show',
-          title: 'OpenRouter budget',
-          group: 'OpenRouter',
-          palette: true,
-          slash: { name: 'openrouter-budget' },
-          suggested: true,
-          run: () => void openCostDialog(),
-        },
-      ],
-      bindings: ['openrouter-budget.show'],
-    }))
+    addBudgetCommand(context, openCostDialog)
 
     return () => {
       stopUpdated()

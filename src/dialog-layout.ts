@@ -1,6 +1,7 @@
-import { ACTIVITY_URL, atLeastMark, byokCountedNote, keyRemaining } from './budget.ts'
 import { balance, clock, count, money } from './format.ts'
 import type { SummaryResult, WalletSnapshot } from './rpc.ts'
+import { atLeastMark } from './session-lines.ts'
+import { ACTIVITY_URL, byokCountedNote, keyRemaining } from './wallet-budget.ts'
 
 export type Tone = 'heading' | 'base' | 'muted' | 'faint' | 'warning'
 

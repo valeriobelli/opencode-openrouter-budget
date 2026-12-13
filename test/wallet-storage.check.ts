@@ -1,18 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { WalletSnapshot } from '../src/rpc.ts'
+import {
+  fakeServerContext,
+  type StorageFake,
+  type WalletMethod,
+} from './support/fake-server-context.ts'
 
 delete process.env.OPENROUTER_API_KEY
 globalThis.fetch = () => Promise.reject(new Error('no network in tests'))
 
 type PluginModule = typeof import('../src/index.ts')
-type SetupArg = Parameters<PluginModule['default']['setup']>[0]
-type WalletMethod = (input: Record<string, never>) => Promise<{ wallet: WalletSnapshot | null }>
-
-interface StorageFake {
-  readonly get?: () => Promise<unknown>
-  readonly set?: () => Promise<void>
-}
 
 let freshModuleCount = 0
 
@@ -25,60 +22,7 @@ async function freshPlugin(): Promise<PluginModule['default']> {
   return loaded.default
 }
 
-async function startServer(storage: StorageFake) {
-  const plugin = await freshPlugin()
-  const warnings: string[] = []
-  let readWallet: WalletMethod | undefined
-  let releasePoll!: () => void
-  let notifyPolled!: () => void
-  const pollReleased = new Promise<void>((resolve) => {
-    releasePoll = resolve
-  })
-  const polled = new Promise<void>((resolve) => {
-    notifyPolled = resolve
-  })
-
-  const ctx = {
-    rpc: {
-      register: async (_contract: unknown, handlers: { wallet: WalletMethod }) => {
-        readWallet = handlers.wallet
-
-        return {
-          events: {
-            emit: async (name: string) => {
-              if (name !== 'wallet.updated') {
-                return
-              }
-
-              notifyPolled()
-            },
-          },
-        }
-      },
-    },
-    storage: {
-      get: async (key: string) => (key === 'wallet' && storage.get ? storage.get() : undefined),
-      set: async (key: string) => {
-        if (key !== 'wallet' || !storage.set) {
-          return
-        }
-
-        await storage.set()
-      },
-    },
-    integration: {
-      connection: {
-        active: async () => {
-          await pollReleased
-
-          return undefined
-        },
-        resolve: async () => undefined,
-      },
-    },
-    session: { hook: async () => undefined },
-  }
-
+function captureConsoleWarnings(warnings: string[]): () => void {
   const originalWarn = console.warn
   const originalLog = console.log
 
@@ -88,15 +32,35 @@ async function startServer(storage: StorageFake) {
 
   console.log = () => {}
 
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const cleanup = await plugin.setup(ctx as unknown as SetupArg)
+  return () => {
+    console.warn = originalWarn
+    console.log = originalLog
+  }
+}
+
+async function startServer(storage: StorageFake) {
+  const plugin = await freshPlugin()
+  const warnings: string[] = []
+  let readWallet: WalletMethod | undefined
+  const pollReleased = Promise.withResolvers<void>()
+  const polled = Promise.withResolvers<void>()
+  const ctx = fakeServerContext({
+    storage,
+    pollReleased: pollReleased.promise,
+    onWalletRpc: (wallet) => {
+      readWallet = wallet
+    },
+    onWalletUpdated: () => polled.resolve(),
+  })
+  const restoreConsole = captureConsoleWarnings(warnings)
+  const cleanup = await plugin.setup(ctx)
 
   assert.ok(readWallet, 'expected the wallet RPC to be registered')
 
   const walletBeforePoll = (await readWallet({})).wallet
 
-  releasePoll()
-  await polled
+  pollReleased.resolve()
+  await polled.promise
 
   const walletAfterPoll = (await readWallet({})).wallet
 
@@ -104,8 +68,7 @@ async function startServer(storage: StorageFake) {
     await cleanup()
   }
 
-  console.warn = originalWarn
-  console.log = originalLog
+  restoreConsole()
 
   return { warnings, walletBeforePoll, walletAfterPoll }
 }

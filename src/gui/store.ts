@@ -1,8 +1,9 @@
 import { createKeyed } from '@opencode/plugin/gui'
 import { createSignal, onCleanup } from 'solid-js'
-import { createStore } from 'solid-js/store'
-import { hasText, shouldHydrate, totalsFromSummary, type SessionTotals } from '../budget.ts'
+import { createStore, type SetStoreFunction } from 'solid-js/store'
+import { hasText } from '../known.ts'
 import { CostContract, type SummaryResult, type UpdatedEvent, type WalletSnapshot } from '../rpc.ts'
+import { shouldHydrate, totalsFromSummary, type SessionTotals } from '../session-lines.ts'
 import type { GuiContext } from './definition.ts'
 
 type Client = GuiContext['client']
@@ -28,17 +29,39 @@ const errorText = (error: unknown): string =>
 
 const contractOf = (client: Client) => client.rpc(CostContract)
 
-export function createBudgetStore(ctx: GuiContext): BudgetStore {
-  const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
-  const [clientGeneration, setClientGeneration] = createSignal(0)
-  const listeners = new Set<(event: UpdatedEvent) => void>()
-  const hydrated = new Set<string>()
-  let walletVersion = 0
-  const isCurrent = (client: Client) => client === ctx.client
-  const isLatestWallet = (client: Client, version: number) =>
-    isCurrent(client) && version === walletVersion
+interface StoreCore {
+  readonly ctx: GuiContext
+  readonly state: State
+  readonly setState: SetStoreFunction<State>
+  isCurrent(client: Client): boolean
+  markUnavailable(client: Client, signal?: AbortSignal): void
+}
 
-  const loadWallet = async (client: Client): Promise<void> => {
+function createStoreCore(ctx: GuiContext): StoreCore {
+  const [state, setState] = createStore<State>({ sessions: {}, wallet: null, unavailable: false })
+  const isCurrent = (client: Client) => client === ctx.client
+
+  return {
+    ctx,
+    state,
+    setState,
+    isCurrent,
+    markUnavailable: (client, signal) => {
+      if (!isCurrent(client) || signal?.aborted) {
+        return
+      }
+
+      setState('unavailable', true)
+    },
+  }
+}
+
+function createWalletSync(core: StoreCore) {
+  let walletVersion = 0
+  const isLatestWallet = (client: Client, version: number) =>
+    core.isCurrent(client) && version === walletVersion
+
+  const load = async (client: Client): Promise<void> => {
     const version = ++walletVersion
     const next: Partial<State> = await contractOf(client)
       .wallet({})
@@ -51,129 +74,155 @@ export function createBudgetStore(ctx: GuiContext): BudgetStore {
       return
     }
 
-    setState(next)
+    core.setState(next)
   }
 
-  const markUnavailable = (client: Client, signal?: AbortSignal) => {
-    if (!isCurrent(client) || signal?.aborted) {
-      return
-    }
-
-    setState('unavailable', true)
-  }
-
-  const applySummary = (sessionID: string, result: SummaryResult) => {
-    setState('unavailable', false)
-
-    if (!shouldHydrate(state.sessions[sessionID], result)) {
-      return
-    }
-
-    setState('sessions', sessionID, totalsFromSummary(result))
-  }
-
-  const summary = async (sessionID: string, signal?: AbortSignal): Promise<SummaryResult> => {
-    const client = ctx.client
-    const result = await contractOf(client)
-      .summary({ sessionID }, { signal })
+  const refresh = async (): Promise<WalletSnapshot> => {
+    const client = core.ctx.client
+    const version = ++walletVersion
+    const { wallet } = await contractOf(client)
+      .refresh({})
       .catch((error: unknown) => {
-        markUnavailable(client, signal)
+        if (version === walletVersion) {
+          core.markUnavailable(client)
+        }
 
         throw error
       })
 
-    if (isCurrent(client)) {
+    if (!wallet) {
+      throw new Error('OpenRouter returned no wallet data')
+    }
+
+    if (isLatestWallet(client, version)) {
+      core.setState({ wallet, unavailable: false })
+    }
+
+    return wallet
+  }
+
+  return { load, refresh }
+}
+
+function createSessionSummaries(core: StoreCore) {
+  const hydrated = new Set<string>()
+
+  const applySummary = (sessionID: string, result: SummaryResult) => {
+    core.setState('unavailable', false)
+
+    if (!shouldHydrate(core.state.sessions[sessionID], result)) {
+      return
+    }
+
+    core.setState('sessions', sessionID, totalsFromSummary(result))
+  }
+
+  const summary = async (sessionID: string, signal?: AbortSignal): Promise<SummaryResult> => {
+    const client = core.ctx.client
+    const result = await contractOf(client)
+      .summary({ sessionID }, { signal })
+      .catch((error: unknown) => {
+        core.markUnavailable(client, signal)
+
+        throw error
+      })
+
+    if (core.isCurrent(client)) {
       applySummary(sessionID, result)
     }
 
     return result
   }
 
+  const session = (sessionID: string): SessionTotals | undefined => {
+    const totals = core.state.sessions[sessionID]
+
+    if (!totals && !hydrated.has(sessionID)) {
+      const client = core.ctx.client
+
+      hydrated.add(sessionID)
+
+      void summary(sessionID).catch(() => {
+        if (!core.isCurrent(client)) {
+          return
+        }
+
+        hydrated.delete(sessionID)
+      })
+    }
+
+    return totals
+  }
+
+  return { summary, session, forgetHydrated: () => hydrated.clear() }
+}
+
+function createUpdateListeners() {
+  const listeners = new Set<(event: UpdatedEvent) => void>()
+
+  return {
+    onUpdated: (listener: (event: UpdatedEvent) => void) => {
+      listeners.add(listener)
+
+      return () => listeners.delete(listener)
+    },
+    emit: (event: UpdatedEvent) => {
+      for (const listener of listeners) {
+        listener(event)
+      }
+    },
+  }
+}
+
+function applyUpdatedTotals(core: StoreCore, event: UpdatedEvent): void {
+  const { sessionID, ...totals } = event
+
+  core.setState('sessions', sessionID, {
+    ...totals,
+    requestsLowerBound: totals.requestsLowerBound ?? false,
+    unknownBYOKLowerBound: totals.unknownBYOKLowerBound ?? false,
+  })
+}
+
+export function createBudgetStore(ctx: GuiContext): BudgetStore {
+  const core = createStoreCore(ctx)
+  const [clientGeneration, setClientGeneration] = createSignal(0)
+  const updates = createUpdateListeners()
+  const walletSync = createWalletSync(core)
+  const summaries = createSessionSummaries(core)
+
   createKeyed(
     () => ctx.client,
     (client) => {
-      hydrated.clear()
+      summaries.forgetHydrated()
       setClientGeneration((value) => value + 1)
 
       const contract = contractOf(client)
 
       const stopUpdated = contract.events.on('updated', (event) => {
-        const { sessionID, ...totals } = event.data
-
-        setState('sessions', sessionID, {
-          ...totals,
-          requestsLowerBound: totals.requestsLowerBound ?? false,
-          unknownBYOKLowerBound: totals.unknownBYOKLowerBound ?? false,
-        })
-
-        for (const listener of listeners) {
-          listener(event.data)
-        }
+        applyUpdatedTotals(core, event.data)
+        updates.emit(event.data)
       })
 
-      const stopWallet = contract.events.on('wallet.updated', () => void loadWallet(client))
+      const stopWallet = contract.events.on('wallet.updated', () => void walletSync.load(client))
 
       onCleanup(() => {
         stopUpdated()
         stopWallet()
       })
 
-      void loadWallet(client)
+      void walletSync.load(client)
     },
   )
 
   return {
-    session: (sessionID) => {
-      const totals = state.sessions[sessionID]
-
-      if (!totals && !hydrated.has(sessionID)) {
-        const client = ctx.client
-
-        hydrated.add(sessionID)
-
-        void summary(sessionID).catch(() => {
-          if (!isCurrent(client)) {
-            return
-          }
-
-          hydrated.delete(sessionID)
-        })
-      }
-
-      return totals
-    },
-    wallet: () => state.wallet,
-    unavailable: () => state.unavailable,
+    session: summaries.session,
+    wallet: () => core.state.wallet,
+    unavailable: () => core.state.unavailable,
     clientGeneration,
-    summary,
-    refresh: async () => {
-      const client = ctx.client
-      const version = ++walletVersion
-      const { wallet } = await contractOf(client)
-        .refresh({})
-        .catch((error: unknown) => {
-          if (version === walletVersion) {
-            markUnavailable(client)
-          }
-
-          throw error
-        })
-
-      if (!wallet) {
-        throw new Error('OpenRouter returned no wallet data')
-      }
-
-      if (isLatestWallet(client, version)) {
-        setState({ wallet, unavailable: false })
-      }
-
-      return wallet
-    },
-    onUpdated: (listener) => {
-      listeners.add(listener)
-
-      return () => listeners.delete(listener)
-    },
+    summary: summaries.summary,
+    refresh: walletSync.refresh,
+    onUpdated: updates.onUpdated,
   }
 }
 

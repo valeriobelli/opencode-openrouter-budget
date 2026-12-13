@@ -2,13 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import plugin from '../src/index.ts'
 import type { WalletSnapshot } from '../src/rpc.ts'
+import { fakeServerContext } from './support/fake-server-context.ts'
 
 delete process.env.OPENROUTER_API_KEY
 globalThis.fetch = () => Promise.reject(new Error('no network in tests'))
 
-type SetupArg = Parameters<typeof plugin.setup>[0]
 type WalletReply = { wallet: WalletSnapshot | null }
-type WalletMethod = (input: Record<string, never>) => Promise<WalletReply>
 
 const storedWallet: WalletSnapshot = { at: 1, keyLimitRemaining: 42 }
 
@@ -17,48 +16,20 @@ void test('a wallet request that reaches the server while it starts gets the sto
   const pollReleased = Promise.withResolvers<void>()
   const polled = Promise.withResolvers<void>()
   let firstReply: Promise<WalletReply> | undefined
-
-  const ctx = {
-    rpc: {
-      register: async (_contract: unknown, handlers: { wallet: WalletMethod }) => {
-        firstReply = handlers.wallet({})
-
-        return {
-          events: {
-            emit: async (name: string) => {
-              if (name !== 'wallet.updated') {
-                return
-              }
-
-              polled.resolve()
-            },
-          },
-        }
-      },
+  const ctx = fakeServerContext({
+    storage: { get: () => storedRead.promise },
+    pollReleased: pollReleased.promise,
+    onWalletRpc: (readWallet) => {
+      firstReply = readWallet({})
     },
-    storage: {
-      get: async (key: string) => (key === 'wallet' ? storedRead.promise : undefined),
-      set: async () => undefined,
-    },
-    integration: {
-      connection: {
-        active: async () => {
-          await pollReleased.promise
-
-          return undefined
-        },
-        resolve: async () => undefined,
-      },
-    },
-    session: { hook: async () => undefined },
-  }
+    onWalletUpdated: () => polled.resolve(),
+  })
 
   const originalLog = console.log
 
   console.log = () => {}
 
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const starting = plugin.setup(ctx as unknown as SetupArg)
+  const starting = plugin.setup(ctx)
 
   storedRead.resolve(storedWallet)
 
