@@ -120,26 +120,36 @@ void test('the server logs nothing when no wallet is stored', async () => {
   assert.deepEqual(empty.warnings, [])
 })
 
-void test('the server starts with no wallet and logs a warning when reading the stored wallet fails', async () => {
-  const server = await startServer({ get: () => Promise.reject(new Error('disk read failed')) })
+function assertOneWarning(warnings: readonly string[], expected: RegExp): void {
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0] ?? '', expected)
+}
 
-  assert.equal(server.walletBeforePoll, null)
-  assert.equal(server.warnings.length, 1)
-  assert.match(server.warnings[0] ?? '', /wallet read failed: Error: disk read failed/)
-})
+const unusableStoredWallets = [
+  {
+    when: 'reading the stored wallet fails',
+    get: () => Promise.reject(new Error('disk read failed')),
+    warning: /wallet read failed: Error: disk read failed/,
+  },
+  {
+    when: 'the stored wallet has an unexpected shape',
+    get: async () => 'corrupt',
+    warning: /stored wallet/,
+  },
+]
 
-void test('the server starts with no wallet and logs a warning when the stored wallet has an unexpected shape', async () => {
-  const server = await startServer({ get: async () => 'corrupt' })
+for (const { when, get, warning } of unusableStoredWallets) {
+  void test(`the server starts with no wallet and logs a warning when ${when}`, async () => {
+    const server = await startServer({ get })
 
-  assert.equal(server.walletBeforePoll, null)
-  assert.equal(server.warnings.length, 1)
-  assert.match(server.warnings[0] ?? '', /stored wallet/)
-})
+    assert.equal(server.walletBeforePoll, null)
+    assertOneWarning(server.warnings, warning)
+  })
+}
 
 void test('the server logs a warning and still serves the fetched wallet when saving it fails', async () => {
   const server = await startServer({ set: () => Promise.reject(new Error('disk full')) })
 
   assert.notEqual(server.walletAfterPoll, null)
-  assert.equal(server.warnings.length, 1)
-  assert.match(server.warnings[0] ?? '', /wallet write failed: Error: disk full/)
+  assertOneWarning(server.warnings, /wallet write failed: Error: disk full/)
 })
