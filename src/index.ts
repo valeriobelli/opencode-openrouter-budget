@@ -581,6 +581,8 @@ async function loadWallet(storage: Storage): Promise<Wallet | null> {
 export default Plugin.define({
   id: 'openrouter-budget',
   async setup(ctx) {
+    walletCache = await loadWallet(ctx.storage)
+
     let deps: ServerDeps
 
     const registration = await ctx.rpc.register(CostContract, {
@@ -597,8 +599,6 @@ export default Plugin.define({
         walletUpdated: (at) => registration.events.emit('wallet.updated', { at }),
       },
     }
-
-    walletCache = await loadWallet(ctx.storage)
 
     void pollWallet(deps, true).catch(() => undefined)
 
