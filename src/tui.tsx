@@ -2,6 +2,7 @@ import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 import {
+  effectiveBudgetLine,
   globalBudgetLine,
   keyBudgetLine,
   lastCostDetail,
@@ -170,6 +171,7 @@ function SidebarBlock(props: {
   const context = usePlugin()
   const fg = () => context.theme.text.base
   const keyLine = () => keyBudgetLine(props.wallet)
+  const effectiveLine = () => effectiveBudgetLine(props.wallet)
   const globalLine = () => globalBudgetLine(props.wallet)
 
   return (
@@ -180,6 +182,7 @@ function SidebarBlock(props: {
         {(session) => <SessionDetails session={session()} fg={fg()} />}
       </Show>
       <Show when={keyLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
+      <Show when={effectiveLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
       <Show when={globalLine()}>{(line) => <text fg={fg()}>{line()}</text>}</Show>
     </box>
   )
