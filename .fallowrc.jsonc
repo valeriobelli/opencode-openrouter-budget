@@ -1,6 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "minimumVersion": "3.34.1",
   "entry": ["server.ts", "tui.ts", "src/gui.tsx", "vite.config.ts"],
+  "health": {
+    "changeCoupling": {
+      "maxFilesPerCommit": 13,
+    },
+  },
   "rules": {
     "css-broken-reference": "error",
     "css-dead-surface": "error",
