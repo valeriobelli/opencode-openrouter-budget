@@ -7,23 +7,19 @@ import {
   type PanelTab,
 } from '@opencode/plugin/gui'
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import { clock, count } from '../format.ts'
+import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
+import { atLeastMark, entryByok, entryCost, sessionLine, splitLine } from '../session-lines.ts'
 import {
   ACTIVITY_URL,
-  atLeastMark,
   budgetTone,
   byokCountedNote,
   effectiveBudgetLine,
-  entryByok,
-  entryCost,
   globalBudgetLine,
   keyBudgetLine,
-  sessionLine,
-  splitLine,
   tightestBudgetShare,
   walletDetailLines,
-} from '../budget.ts'
-import { clock, count } from '../format.ts'
-import type { SummaryResult, WalletSnapshot } from '../rpc.ts'
+} from '../wallet-budget.ts'
 import { PANEL_ID } from './commands.ts'
 import type { GuiContext } from './definition.ts'
 import css from './panel.css?inline'
@@ -147,95 +143,132 @@ function Unavailable(props: { deps: ViewDeps; onRetry: () => void }) {
   )
 }
 
-function SessionView(props: { deps: ViewDeps; sessionID: string }) {
+interface SessionViewProps {
+  readonly deps: ViewDeps
+  readonly sessionID: string
+}
+
+function createSessionSummary(view: SessionViewProps) {
   const [version, setVersion] = createSignal(0)
-  const [busy, setBusy] = createSignal(false)
-  const bump = () => setVersion((value) => value + 1)
+  const reload = () => setVersion((value) => value + 1)
 
   createEffect(() => {
-    const sessionID = props.sessionID
+    const watchedSessionID = view.sessionID
 
     onCleanup(
-      props.deps.store.onUpdated((event) => {
-        if (event.sessionID !== sessionID) {
+      view.deps.store.onUpdated((event) => {
+        if (event.sessionID !== watchedSessionID) {
           return
         }
 
-        bump()
+        reload()
       }),
     )
   })
 
   const summary = createLatest(
-    () => `${props.deps.store.clientGeneration()}\n${version()}`,
-    (_, signal) => props.deps.store.summary(props.sessionID, signal),
+    () => `${view.deps.store.clientGeneration()}\n${version()}`,
+    (_, signal) => view.deps.store.summary(view.sessionID, signal),
   )
+
+  return { summary, reload }
+}
+
+function createWalletRefresh(view: SessionViewProps) {
+  const [busy, setBusy] = createSignal(false)
 
   const refresh = async () => {
     setBusy(true)
 
     try {
-      await refreshWithToast(props.deps.ctx, props.deps.store)
+      await refreshWithToast(view.deps.ctx, view.deps.store)
     } finally {
       setBusy(false)
     }
   }
 
+  return { busy, refresh }
+}
+
+function SessionHeader(props: {
+  deps: ViewDeps
+  session: SummaryResult['session']
+  busy: boolean
+  onRefresh: () => void
+}) {
   return (
-    <>
-      <Show
-        when={summary.latest}
-        fallback={
-          summary.error !== undefined ? (
-            <Unavailable deps={props.deps} onRetry={bump} />
-          ) : (
-            <props.deps.ui.Loader size="large" />
-          )
-        }
-      >
-        {(result) => (
-          <>
-            <header class="orb-row" data-justify="between">
-              <div>
-                <div class="orb-strong orb-num">{sessionLine(result().session)}</div>
-                <div class="orb-weak orb-num">{splitLine(result().session)}</div>
-              </div>
-              <props.deps.ui.Tooltip value={props.deps.ctx.t('wallet.refresh')}>
-                <props.deps.ui.IconButton
-                  icon="refresh"
-                  label={props.deps.ctx.t('wallet.refresh')}
-                  variant="ghost"
-                  busy={busy()}
-                  onClick={() => void refresh()}
-                />
-              </props.deps.ui.Tooltip>
-            </header>
-            <Show when={summary.error !== undefined}>
-              <div class="orb-row" data-justify="between">
-                <span class="orb-weak">{props.deps.ctx.t('panel.stale')}</span>
-                <props.deps.ui.Button variant="ghost" size="small" icon="refresh" onClick={bump}>
-                  {props.deps.ctx.t('panel.retry')}
-                </props.deps.ui.Button>
-              </div>
-            </Show>
-            <BudgetSection wallet={props.deps.store.wallet() ?? result().wallet} />
-            <RequestsSection
-              deps={props.deps}
-              entries={result().entries}
-              total={result().session.requests}
-              totalLowerBound={result().session.requestsLowerBound}
-            />
-            <button
-              type="button"
-              class="orb-link"
-              onClick={() => props.deps.ctx.system.openExternal(ACTIVITY_URL)}
-            >
-              {props.deps.ctx.t('panel.activity')}
-            </button>
-          </>
-        )}
-      </Show>
-    </>
+    <header class="orb-row" data-justify="between">
+      <div>
+        <div class="orb-strong orb-num">{sessionLine(props.session)}</div>
+        <div class="orb-weak orb-num">{splitLine(props.session)}</div>
+      </div>
+      <props.deps.ui.Tooltip value={props.deps.ctx.t('wallet.refresh')}>
+        <props.deps.ui.IconButton
+          icon="refresh"
+          label={props.deps.ctx.t('wallet.refresh')}
+          variant="ghost"
+          busy={props.busy}
+          onClick={() => props.onRefresh()}
+        />
+      </props.deps.ui.Tooltip>
+    </header>
+  )
+}
+
+function StaleNotice(props: { deps: ViewDeps; onRetry: () => void }) {
+  return (
+    <div class="orb-row" data-justify="between">
+      <span class="orb-weak">{props.deps.ctx.t('panel.stale')}</span>
+      <props.deps.ui.Button variant="ghost" size="small" icon="refresh" onClick={props.onRetry}>
+        {props.deps.ctx.t('panel.retry')}
+      </props.deps.ui.Button>
+    </div>
+  )
+}
+
+function SessionView(props: SessionViewProps) {
+  const { summary, reload } = createSessionSummary(props)
+  const walletRefresh = createWalletRefresh(props)
+
+  return (
+    <Show
+      when={summary.latest}
+      fallback={
+        summary.error !== undefined ? (
+          <Unavailable deps={props.deps} onRetry={reload} />
+        ) : (
+          <props.deps.ui.Loader size="large" />
+        )
+      }
+    >
+      {(result) => (
+        <>
+          <SessionHeader
+            deps={props.deps}
+            session={result().session}
+            busy={walletRefresh.busy()}
+            onRefresh={() => void walletRefresh.refresh()}
+          />
+          <Show when={summary.error !== undefined}>
+            <StaleNotice deps={props.deps} onRetry={reload} />
+          </Show>
+          <BudgetSection wallet={props.deps.store.wallet() ?? result().wallet} />
+          <RequestsSection
+            deps={props.deps}
+            entries={result().entries}
+            total={result().session.requests}
+            totalLowerBound={result().session.requestsLowerBound}
+          />
+          <button
+            type="button"
+            class="orb-link"
+            onClick={() => props.deps.ctx.system.openExternal(ACTIVITY_URL)}
+          >
+            {props.deps.ctx.t('panel.activity')}
+          </button>
+        </>
+      )}
+    </Show>
   )
 }
 
