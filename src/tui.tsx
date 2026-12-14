@@ -1,6 +1,6 @@
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { Show, createEffect } from 'solid-js'
-import { CostContract, type UpdatedEvent, type WalletSnapshot } from './rpc.ts'
+import type { UpdatedEvent, WalletSnapshot } from './rpc.ts'
 import {
   lastCostDetail,
   sessionLine,
@@ -9,10 +9,9 @@ import {
   type SessionTotals,
 } from './session-lines.ts'
 import { createDialogOpener } from './tui-dialog.tsx'
+import { type BudgetRpc, budgetRpcOf, type TuiContext } from './tui-rpc.ts'
 import { globalBudgetLine, keyBudgetLine } from './wallet-budget.ts'
 import { createWalletLoader } from './wallet-loader.ts'
-
-type TuiContext = ReturnType<typeof usePlugin>
 
 interface StoreState {
   sessions: Record<string, SessionTotals>
@@ -20,10 +19,6 @@ interface StoreState {
 }
 
 type Mutate = (mutation: (draft: StoreState) => void) => void
-
-const budgetRpcOf = (context: TuiContext) => context.client.rpc(CostContract)
-
-type BudgetRpc = ReturnType<typeof budgetRpcOf>
 
 function lastRequestLine(session: SessionTotals): string | null {
   if (session.lastModel === null) {
@@ -59,7 +54,10 @@ function applyWallet(mutate: Mutate, wallet: WalletSnapshot | null): void {
   })
 }
 
-function createHydrator(rpc: BudgetRpc, mutate: Mutate): (sessionID: string) => void {
+function createHydrator(
+  rpc: Pick<BudgetRpc, 'summary'>,
+  mutate: Mutate,
+): (sessionID: string) => void {
   const hydrated = new Set<string>()
   const hydrating = new Set<string>()
 

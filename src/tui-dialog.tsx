@@ -2,17 +2,11 @@ import { usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type Cell, type Line, layoutDialog, listHeight } from './dialog-layout.ts'
-import type { SummaryResult, WalletSnapshot } from './rpc.ts'
-
-type TuiContext = ReturnType<typeof usePlugin>
-
-interface DialogRpc {
-  summary(input: { sessionID: string }): Promise<SummaryResult>
-  refresh(input: Readonly<Record<string, never>>): Promise<{ wallet: WalletSnapshot | null }>
-}
+import type { SummaryResult } from './rpc.ts'
+import type { BudgetRpc, TuiContext } from './tui-rpc.ts'
 
 interface DialogDeps {
-  readonly rpc: DialogRpc
+  readonly rpc: Pick<BudgetRpc, 'summary' | 'refresh'>
   readonly context: TuiContext
 }
 
