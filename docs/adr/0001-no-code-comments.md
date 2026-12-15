@@ -38,4 +38,4 @@ Only reasons carry information. Next to code they are hard to find, nobody revie
 
 - The `upstream:` notes describe the host at the tag of the installed `@opencode/plugin`, so a bump means re-reading them. Users may run another OpenCode version; nothing checks that.
 - The lint rule does not reach CSS, JSONC or YAML. The workflows keep their `permissions` notes, which zizmor's `undocumented-permissions` audit expects next to each grant.
-- Test files still carry comments; `lint/comment-baseline.json` lists them until issue #20 turns them into named tests.
+- Test files carried comments at first; issue #20 turned them into named tests, so `lint/comment-baseline.json` is empty.
