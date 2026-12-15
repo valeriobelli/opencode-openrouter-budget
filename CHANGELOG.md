@@ -1,5 +1,19 @@
 # opencode-openrouter-budget
 
+## 0.6.0
+
+### Minor Changes
+
+- [#14](https://github.com/valeriobelli/opencode-openrouter-budget/pull/14) [`64dc32c`](https://github.com/valeriobelli/opencode-openrouter-budget/commit/64dc32c26a25834b7cc7b9593aff96d141419ffb) Thanks [@valeriobelli](https://github.com/valeriobelli)! - Add an OpenCode Desktop integration (experimental GUI plugin API): a composer pill with the session total (OpenRouter + BYOK) and an icon coloured by the budget that blocks first, an "OpenRouter" side tab with the session's requests (the newest 200), BYOK-aware costs and the wallet details, and a `/openrouter-budget` command that opens it. The TUI sidebar now shows an exhausted key as `$0.00 key left` instead of hiding the line.
+
+### Patch Changes
+
+- [#24](https://github.com/valeriobelli/opencode-openrouter-budget/pull/24) [`afa0710`](https://github.com/valeriobelli/opencode-openrouter-budget/commit/afa0710dffa4d23e27244f6e07d9532f46498148) Thanks [@valeriobelli](https://github.com/valeriobelli)! - Count every request in a session, not only the newest 1000 that the history keeps. The request count in the TUI sidebar, the budget dialog and the desktop pill and panel no longer stops at 1000. A session from an older version that already filled its 1000-request history shows its request count with a `≥` prefix, because the true number can no longer be recovered. Its unknown BYOK count gets the same prefix when it was counted from that capped history, either now or by an earlier version.
+
+- [#25](https://github.com/valeriobelli/opencode-openrouter-budget/pull/25) [`8337a7c`](https://github.com/valeriobelli/opencode-openrouter-budget/commit/8337a7c53df733397ed9c625602246d40922d7eb) Thanks [@valeriobelli](https://github.com/valeriobelli)! - Report wallet failures instead of hiding them. The server now logs a warning when it cannot read or save the cached wallet, or when the stored wallet does not decode. The TUI shows a warning toast when loading the wallet fails for a reason other than the server not serving the wallet, and keeps the last wallet it had.
+
+- [#39](https://github.com/valeriobelli/opencode-openrouter-budget/pull/39) [`ed10f6c`](https://github.com/valeriobelli/opencode-openrouter-budget/commit/ed10f6c9b7641fe9fad377e98fde23bb76be799c) Thanks [@valeriobelli](https://github.com/valeriobelli)! - The server now reads the stored wallet before it answers any request, so a client that loads the wallet while the server starts gets the stored wallet instead of none.
+
 ## 0.5.0
 
 ### Minor Changes
