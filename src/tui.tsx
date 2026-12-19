@@ -1,16 +1,16 @@
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { Show, createEffect } from 'solid-js'
-import type { UpdatedEvent, WalletSnapshot } from './rpc.ts'
 import {
+  globalBudgetLine,
+  keyBudgetLine,
   lastCostDetail,
   sessionLine,
   splitLine,
-  totalsFromSummary,
-  type SessionTotals,
-} from './session-lines.ts'
+} from '../gui/lines.ts'
+import { totalsFromSummary, type SessionTotals } from '../gui/store.ts'
+import type { UpdatedEvent, WalletSnapshot } from './rpc.ts'
 import { createDialogOpener } from './tui-dialog.tsx'
 import { type BudgetRpc, budgetRpcOf, type TuiContext } from './tui-rpc.ts'
-import { globalBudgetLine, keyBudgetLine } from './wallet-budget.ts'
 import { createWalletLoader } from './wallet-loader.ts'
 
 interface StoreState {

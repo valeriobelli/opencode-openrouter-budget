@@ -1,6 +1,81 @@
-import { balance, clock } from './format.ts'
-import { hasText, isKnown } from './known.ts'
-import type { WalletSnapshot } from './rpc.ts'
+import type { SummaryResult, WalletSnapshot } from '../src/rpc.ts'
+import type { SessionTotals } from './store.ts'
+
+const isKnown = (value: number | null | undefined): value is number => typeof value === 'number'
+
+const hasText = (value: string | null | undefined): value is string =>
+  typeof value === 'string' && value.length > 0
+
+export const money = (value: number) => `$${value.toFixed(4)}`
+export const balance = (value: number) => `$${value.toFixed(2)}`
+export const count = (value: number) => value.toLocaleString('en-US')
+
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+
+export function clock(ts: number): string {
+  const time = new Date(ts)
+
+  return [time.getHours(), time.getMinutes(), time.getSeconds()].map(twoDigits).join(':')
+}
+
+type Entry = SummaryResult['entries'][number]
+
+type Split = Pick<SessionTotals, 'totalUSD' | 'byokUSD' | 'unknownBYOK' | 'unknownBYOKLowerBound'>
+type RequestCount = Pick<SessionTotals, 'requests' | 'requestsLowerBound'>
+
+export const atLeastMark = (lowerBound: boolean | undefined) => (lowerBound ? '≥' : '')
+
+const sessionTotal = (totals: Pick<SessionTotals, 'totalUSD' | 'byokUSD'>) =>
+  money(totals.totalUSD + totals.byokUSD)
+
+const requestCount = (totals: RequestCount) =>
+  `${atLeastMark(totals.requestsLowerBound)}${totals.requests} req`
+
+export function pillLabel(totals: SessionTotals | undefined): string {
+  return totals ? `${sessionTotal(totals)} · ${requestCount(totals)}` : 'waiting…'
+}
+
+export function sessionLine(totals: Pick<SessionTotals, 'totalUSD' | 'byokUSD'> & RequestCount) {
+  return `Session total ${sessionTotal(totals)} · ${requestCount(totals)}`
+}
+
+export const unknownByokCount = (split: Split) =>
+  `${atLeastMark(split.unknownBYOKLowerBound)}${split.unknownBYOK} unknown`
+
+export function splitLine(split: Split): string {
+  const unknown = split.unknownBYOK > 0 ? ` (${unknownByokCount(split)})` : ''
+
+  return `OpenRouter ${money(split.totalUSD)} + BYOK ${money(split.byokUSD)}${unknown}`
+}
+
+export function lastCostDetail(
+  cost: number | null | undefined,
+  byokCost: number | null | undefined,
+): string | undefined {
+  if (!isKnown(cost)) {
+    return undefined
+  }
+
+  return isKnown(byokCost) ? `total ${money(cost + byokCost)}` : `${money(cost)} + BYOK unknown`
+}
+
+export function entryCost(entry: Entry): string {
+  if (!isKnown(entry.cost)) {
+    return '—'
+  }
+
+  const unknown = isKnown(entry.byokCost) ? '' : '?'
+
+  return `${money(entry.cost + (entry.byokCost ?? 0))}${unknown}`
+}
+
+export function entryByok(entry: Entry): string | null {
+  if (entry.byokCost === 0) {
+    return null
+  }
+
+  return isKnown(entry.byokCost) ? `BYOK ${money(entry.byokCost)}` : 'BYOK unknown'
+}
 
 export const ACTIVITY_URL = 'https://openrouter.ai/activity'
 

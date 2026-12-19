@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { balance, clock, money } from '../src/format.ts'
+import { balance, clock, money } from '../gui/lines.ts'
 
 const localTime = (hours: number, minutes: number, seconds: number) =>
   new Date(2026, 0, 1, hours, minutes, seconds).getTime()
