@@ -1,6 +1,6 @@
 # 4. Effect schemas as the RPC contract
 
-- Status: Accepted
+- Status: Accepted; the desktop GUI parts are superseded by 0010
 - Date: 2026-12-09
 
 ## Context

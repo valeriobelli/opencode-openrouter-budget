@@ -1,6 +1,6 @@
 # 8. Static analysis and CI settings
 
-- Status: Accepted
+- Status: Accepted; the GUI Fallow entry is superseded by 0010
 - Date: 2026-12-09
 
 ## Context
