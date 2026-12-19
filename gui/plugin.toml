@@ -1,0 +1,10 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "openrouter-budget"
+name = "OpenRouter budget"
+version = "0.7.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Real OpenRouter spend for the session: per-request costs, the routed model, key budget and account credits"
+capabilities = ["server-rpc"]
+license = "MIT"
+homepage = "https://github.com/valeriobelli/opencode-openrouter-budget#readme"

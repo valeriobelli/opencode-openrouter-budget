@@ -108,4 +108,13 @@ export default defineConfig({
       { blankLine: 'always', next: '*', prev: 'block-like' },
     ],
   },
+  overrides: [
+    {
+      files: ['gui/**'],
+      rules: {
+        'import/default': 'off',
+        'solid/reactivity': 'off',
+      },
+    },
+  ],
 })

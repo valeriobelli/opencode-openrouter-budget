@@ -6,13 +6,8 @@ import {
   lastCostDetail,
   pillLabel,
   sessionLine,
-  shouldHydrate,
   splitLine,
-  totalsFromSummary,
   unknownByokCount,
-  type SessionTotals,
-} from '../src/session-lines.ts'
-import {
   budgetTone,
   byokCountedNote,
   effectiveBudgetLine,
@@ -28,7 +23,8 @@ import {
   tightestBudgetShare,
   toneFor,
   walletDetailLines,
-} from '../src/wallet-budget.ts'
+} from '../gui/lines.ts'
+import { shouldHydrate, totalsFromSummary, type SessionTotals } from '../gui/store.ts'
 
 type Entry = SummaryResult['entries'][number]
 
