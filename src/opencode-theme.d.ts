@@ -1,4 +1,4 @@
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/package.json#L62-L64 plugin types import this optional peer, not installed here
+// upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/plugin/package.json#L53-L55 plugin types import this optional peer, not installed here
 declare module '@opencode/theme/tui' {
   export interface ResolvedTheme {
     readonly text: {
