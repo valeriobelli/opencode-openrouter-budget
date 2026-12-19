@@ -10,9 +10,9 @@ interface DialogDeps {
   readonly context: TuiContext
 }
 
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L26 side padding of OpenCode's own dialogs
+// upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L27 side padding of OpenCode's own dialogs
 const DIALOG_PADDING = 3
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L31 xlarge width, used until the dialog measures itself
+// upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L32 xlarge width, used until the dialog measures itself
 const XLARGE_WIDTH = 116
 
 interface ScrollBoxSlice {
@@ -120,8 +120,8 @@ function CostDialog(props: { summary: SummaryResult; onRefresh: () => void; onCl
   let list: ScrollBoxSlice | undefined
 
   context.keymap.layer(() => ({
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L390 an open dialog switches input to modal mode
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/plugin/src/tui/context.ts#L441 a layer without a mode runs only in base
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L431 an open dialog switches input to modal mode
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/plugin/src/tui/context.ts#L441 a layer without a mode runs only in base
     mode: 'modal',
     commands: dialogCommands({
       refresh: () => props.onRefresh(),
@@ -218,8 +218,8 @@ export function createDialogOpener(deps: DialogDeps): () => Promise<void> {
       ),
       () => {},
     )
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/plugin/api.tsx#L352-L353 show() calls replace()
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L477-L478 replace() resets size and centring
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/plugin/api.tsx#L364-L365 show() calls replace()
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L519-L520 replace() resets size and centring
     deps.context.ui.dialog.set({ size: 'xlarge', centered: true })
   }
 }

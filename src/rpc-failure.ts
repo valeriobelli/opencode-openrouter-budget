@@ -5,7 +5,7 @@ const RpcFailure = Schema.Struct({
   message: Schema.String,
 })
 
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/rpc.ts#L109-L114 a closed service or a missing contract or method fails with these types
+// upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/rpc.ts#L109-L114 a closed service or a missing contract or method fails with these types
 const SERVER_PLUGIN_UNREACHABLE_TYPES: ReadonlySet<string> = new Set([
   'rpc.unavailable',
   'rpc.method_not_found',
