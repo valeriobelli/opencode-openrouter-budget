@@ -6,7 +6,7 @@ import {
   decodeKeyInfo,
   decodeLegacyAuthKey,
 } from './decode.ts'
-import { parseResponseText } from './parse.ts'
+import { parseResponseText } from '../core/parse.ts'
 import {
   CostContract,
   SessionLedgerSchema,

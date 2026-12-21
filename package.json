@@ -31,11 +31,11 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./src/index.ts",
+  "main": "./src/server/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./tui": "./src/tui.tsx",
-    "./rpc": "./src/rpc.ts",
+    ".": "./src/server/index.ts",
+    "./tui": "./src/tui/index.tsx",
+    "./rpc": "./src/server/rpc.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {

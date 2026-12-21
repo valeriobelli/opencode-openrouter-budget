@@ -1,6 +1,6 @@
 import { money } from './format.ts'
 import { isKnown } from './known.ts'
-import type { SummaryResult } from './rpc.ts'
+import type { SummaryResult } from '../server/rpc.ts'
 
 type Entry = SummaryResult['entries'][number]
 

@@ -1,6 +1,6 @@
 import { balance, clock } from './format.ts'
 import { hasText, isKnown } from './known.ts'
-import type { WalletSnapshot } from './rpc.ts'
+import type { WalletSnapshot } from '../server/rpc.ts'
 
 export const ACTIVITY_URL = 'https://openrouter.ai/activity'
 

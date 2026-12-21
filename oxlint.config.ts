@@ -108,4 +108,56 @@ export default defineConfig({
       { blankLine: 'always', next: '*', prev: 'block-like' },
     ],
   },
+  overrides: [
+    {
+      files: ['src/core/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              { regex: '^[^.]', message: 'src/core loads in OpenCode Desktop: import no packages' },
+              { regex: '^\\.\\./(tui|gui)/', message: 'src/core imports only src/core' },
+              {
+                regex: '^\\.\\./server/',
+                allowTypeImports: true,
+                message: 'src/core may import only types from src/server',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ['src/server/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              { regex: '^\\.\\./(tui|gui)/', message: 'nothing imports src/tui or src/gui' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ['src/tui/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              { regex: '^\\.\\./gui/', message: 'nothing imports src/gui' },
+              {
+                group: ['../server/*', '!../server/rpc.ts'],
+                allowTypeImports: true,
+                message: 'src/tui imports from src/server only the RPC contract',
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
 })

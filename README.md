@@ -177,6 +177,18 @@ Local-directory loading resolves `server.ts`, `tui.ts`, and `rpc.ts` at the
 package root, so keep those shims in sync with `src/`. OpenCode reloads
 plugin files on save.
 
+The source is split by where it runs:
+
+- `src/server/` — the server plugin, the RPC contract (`rpc.ts`) and the
+  OpenRouter decoders. It may use any package.
+- `src/tui/` — the TUI plugin. From `src/server/` it imports only the RPC
+  contract.
+- `src/core/` — plain TypeScript shared by the other parts: text,
+  formatting, parsing and the dialog layout. It imports no packages and, from
+  `src/server/`, only types, because OpenCode Desktop will load it too.
+
+Nothing imports from `src/tui/`. `pnpm run lint` enforces these rules.
+
 ## License
 
 [MIT](./LICENSE)

@@ -8,7 +8,7 @@
 An audit of every comment in the repository sorted them into four kinds:
 
 - **Tautologies**, which repeat what the code already says.
-- **Stale comments**, which describe code that has since changed. For example, `src/parse.ts` claimed it stayed import-free "so it can run in plain Bun for tests", but the tests run on `node --test`.
+- **Stale comments**, which describe code that has since changed. For example, `src/core/parse.ts` claimed it stayed import-free "so it can run in plain Bun for tests", but the tests run on `node --test`.
 - **Excuses**, which justify a shortcut so it can stay and be copied, such as an empty `catch` labelled "Non-fatal" or a ledger migration labelled `shortcut:`.
 - **Reasons**, which explain a non-obvious constraint that a later change must respect.
 

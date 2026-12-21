@@ -1,1 +1,1 @@
-export * from './src/rpc.ts'
+export * from './src/server/rpc.ts'

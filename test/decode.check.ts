@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodeCredits, decodeKeyInfo, decodeLegacyAuthKey } from '../src/decode.ts'
+import { decodeCredits, decodeKeyInfo, decodeLegacyAuthKey } from '../src/server/decode.ts'
 
 await test('decodes a real GET /api/v1/key response and drops unmodelled fields', () => {
   const keyInfo = decodeKeyInfo({

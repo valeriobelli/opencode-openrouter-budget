@@ -1,8 +1,8 @@
 import { usePlugin } from '@opencode/plugin/tui'
 import { useTerminalDimensions } from '@opentui/solid'
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { type Cell, type Line, layoutDialog, listHeight } from './dialog-layout.ts'
-import type { SummaryResult } from './rpc.ts'
+import { type Cell, type Line, layoutDialog, listHeight } from '../core/dialog-layout.ts'
+import type { SummaryResult } from '../server/rpc.ts'
 import type { BudgetRpc, TuiContext } from './tui-rpc.ts'
 
 interface DialogDeps {

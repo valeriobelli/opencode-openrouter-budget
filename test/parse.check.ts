@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { parseResponseText, parseSSE } from '../src/parse.ts'
+import { parseResponseText, parseSSE } from '../src/core/parse.ts'
 
 const sse = readFileSync(new URL('../fixtures/sse-sample.txt', import.meta.url), 'utf8')
 
