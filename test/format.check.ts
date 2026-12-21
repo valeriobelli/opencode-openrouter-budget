@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { balance, clock, money } from '../src/core/format.ts'
+import { balance, clock, count, money } from '../src/core/format.ts'
 
 const localTime = (hours: number, minutes: number, seconds: number) =>
   new Date(2026, 0, 1, hours, minutes, seconds).getTime()
@@ -21,4 +21,10 @@ void test('money keeps 4 decimals for sub-cent request costs', () => {
 
 void test('balance keeps 2 decimals', () => {
   assert.equal(balance(392.084), '$392.08')
+})
+
+void test('count groups thousands with commas, as en-US does', () => {
+  for (const value of [0, 7, 999, 1000, 1500, 999_999, 1_000_000, 12_345_678, -1234]) {
+    assert.equal(count(value), value.toLocaleString('en-US'), String(value))
+  }
 })
