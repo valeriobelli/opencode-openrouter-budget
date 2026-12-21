@@ -1,6 +1,6 @@
 # 5. Client hydration and live updates
 
-- Status: Accepted
+- Status: Accepted; the desktop GUI parts are superseded by 0010
 - Date: 2026-12-09
 
 ## Context

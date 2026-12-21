@@ -16,5 +16,6 @@
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "test", "lint", "*.ts", "*.mts"]
+  "include": ["src", "test", "lint", "scripts", "*.ts", "*.mts"],
+  "exclude": ["src/gui"]
 }

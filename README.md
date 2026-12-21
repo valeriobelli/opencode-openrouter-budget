@@ -88,8 +88,25 @@ Time   Model                     Role            Cost
 The request list scrolls with ↑↓, PgUp/PgDn, Home/End or the mouse wheel. Press
 `r` to refresh the wallet and `Esc` to close.
 
-**OpenCode Desktop** — OpenCode 2.6 no longer loads GUI plugins built for the
-old Electron API, so this version ships no desktop integration.
+**OpenCode Desktop** — the same data in the desktop app (experimental GUI
+plugin API, so it may need updates as OpenCode changes):
+
+- A pill above the composer shows the session total, OpenRouter and BYOK
+  together (`$0.1832 · 3 req`), while the session uses an OpenRouter model.
+  Its icon follows the budget that blocks first — the key limit or the
+  effective budget: amber below 20% left, red below 5%. Click it for the last
+  routed model, the OpenRouter + BYOK split, the key budget, the effective
+  budget, account credits, a wallet refresh, and a link to the details.
+- An **OpenRouter** side tab lists the session's requests, newest first and
+  up to the last 200 (the heading says "N of M shown" past that), with tokens and
+  cost (OpenRouter + BYOK, `?` when the BYOK part is unknown), the key and
+  effective budgets with a progress bar on the tighter one, and the wallet
+  details. Open it from the pill, the side region's **+** menu, the command
+  palette, or `/openrouter-budget`.
+
+The first time it loads, OpenCode Desktop asks you to enable the plugin's GUI.
+It asks for one capability: calling this plugin's own server RPC. It covers
+sessions on the app's own server only.
 
 ## Install
 
@@ -137,6 +154,11 @@ You can also pin a version:
   schemas, exposed through Standard Schema v1.
 - The TUI plugin subscribes over the plugin RPC channel and renders the
   sidebar block and the `/openrouter-budget` dialog.
+- The desktop GUI part is `src/` itself: `./gui-experimental` points at
+  `src/plugin.toml`, and OpenCode Desktop runs `src/gui/init.ts` and the
+  modules it imports directly, with no build step. It calls the same RPC
+  through `Server.RpcAsync` and listens for its events to render the composer
+  pill and the OpenRouter side tab.
 
 ## Privacy
 
@@ -183,11 +205,22 @@ The source is split by where it runs:
   OpenRouter decoders. It may use any package.
 - `src/tui/` — the TUI plugin. From `src/server/` it imports only the RPC
   contract.
+- `src/gui/` — the desktop window half. It imports only `@opencode/plugin`,
+  `@opencode/ui`, `src/core/` and types from `src/server/`.
 - `src/core/` — plain TypeScript shared by the other parts: text,
-  formatting, parsing and the dialog layout. It imports no packages and, from
-  `src/server/`, only types, because OpenCode Desktop will load it too.
+  formatting, parsing, the dialog layout and the desktop budget store. It
+  imports no packages and, from `src/server/`, only types, because OpenCode
+  Desktop loads it too. Desktop has no `Intl`, so it formats without locale
+  APIs.
 
-Nothing imports from `src/tui/`. `pnpm run lint` enforces these rules.
+`src/plugin.toml`, `src/locales/` and `src/icons/` belong to the desktop GUI.
+Nothing imports from `src/tui/` or `src/gui/`. `pnpm run lint` enforces these
+rules.
+
+To try the desktop GUI from a checkout, run
+`opencode-desktop --plugin-dir src --plugin-hot`, which loads the folder
+without asking and reloads it on save. The server part still has to be in
+your `plugins` config, since the GUI reads everything through its RPC.
 
 ## License
 

@@ -36,13 +36,14 @@
     ".": "./src/server/index.ts",
     "./tui": "./src/tui/index.tsx",
     "./rpc": "./src/server/rpc.ts",
+    "./gui-experimental": "./src/plugin.toml",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p src/gui",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -52,6 +53,7 @@
     "test": "node --test 'test/*.ts'",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run specs && pnpm run test && pnpm run fallow",
     "changeset": "changeset",
+    "version-packages": "changeset version && node scripts/sync-plugin-version.ts",
     "prepare": "lefthook install"
   },
   "devDependencies": {
