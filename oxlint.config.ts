@@ -110,6 +110,34 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ['src/gui/**'],
+      rules: {
+        'import/default': 'off',
+        'solid/reactivity': 'off',
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                regex: '^[^.@]',
+                message: 'OpenCode Desktop provides only @opencode/plugin and @opencode/ui',
+              },
+              {
+                group: ['@*/**', '!@opencode/plugin', '!@opencode/ui'],
+                message: 'OpenCode Desktop provides only @opencode/plugin and @opencode/ui',
+              },
+              { regex: '^\\.\\./tui/', message: 'nothing imports src/tui' },
+              {
+                regex: '^\\.\\./server/',
+                allowTypeImports: true,
+                message: 'src/gui may import only types from src/server',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ['src/core/**'],
       rules: {
         'no-restricted-imports': [
