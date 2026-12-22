@@ -1,5 +1,5 @@
-import type plugin from '../../src/index.ts'
-import type { WalletSnapshot } from '../../src/rpc.ts'
+import type plugin from '../../src/server/index.ts'
+import type { WalletSnapshot } from '../../src/server/rpc.ts'
 
 export type SetupArg = Parameters<typeof plugin.setup>[0]
 export type WalletMethod = (

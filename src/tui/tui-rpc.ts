@@ -1,5 +1,5 @@
 import type { usePlugin } from '@opencode/plugin/tui'
-import { CostContract } from './rpc.ts'
+import { CostContract } from '../server/rpc.ts'
 
 export type TuiContext = ReturnType<typeof usePlugin>
 

@@ -1,4 +1,4 @@
-import type { WalletSnapshot } from './rpc.ts'
+import type { WalletSnapshot } from '../server/rpc.ts'
 import { walletFailureToastMessage } from './rpc-failure.ts'
 
 export interface WalletToast {

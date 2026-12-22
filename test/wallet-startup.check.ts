@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import plugin from '../src/index.ts'
-import type { WalletSnapshot } from '../src/rpc.ts'
+import plugin from '../src/server/index.ts'
+import type { WalletSnapshot } from '../src/server/rpc.ts'
 import { fakeServerContext } from './support/fake-server-context.ts'
 
 delete process.env.OPENROUTER_API_KEY

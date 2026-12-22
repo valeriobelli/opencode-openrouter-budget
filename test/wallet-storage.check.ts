@@ -9,7 +9,7 @@ import {
 delete process.env.OPENROUTER_API_KEY
 globalThis.fetch = () => Promise.reject(new Error('no network in tests'))
 
-type PluginModule = typeof import('../src/index.ts')
+type PluginModule = typeof import('../src/server/index.ts')
 
 let freshModuleCount = 0
 
@@ -17,7 +17,9 @@ async function freshPlugin(): Promise<PluginModule['default']> {
   freshModuleCount += 1
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const loaded = (await import(`../src/index.ts?instance=${freshModuleCount}`)) as PluginModule
+  const loaded = (await import(
+    `../src/server/index.ts?instance=${freshModuleCount}`
+  )) as PluginModule
 
   return loaded.default
 }

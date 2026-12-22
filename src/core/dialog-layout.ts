@@ -1,5 +1,5 @@
 import { balance, clock, count, money } from './format.ts'
-import type { SummaryResult, WalletSnapshot } from './rpc.ts'
+import type { SummaryResult, WalletSnapshot } from '../server/rpc.ts'
 import { atLeastMark } from './session-lines.ts'
 import { ACTIVITY_URL, byokCountedNote, keyRemaining } from './wallet-budget.ts'
 

@@ -1,6 +1,6 @@
 # 7. Scope desktop styles by hand
 
-- Status: Accepted
+- Status: Superseded by 0010
 - Date: 2026-12-09
 
 ## Context
