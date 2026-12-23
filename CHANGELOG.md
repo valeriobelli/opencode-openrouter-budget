@@ -1,5 +1,13 @@
 # opencode-openrouter-budget
 
+## 0.7.0
+
+### Minor Changes
+
+- [#42](https://github.com/valeriobelli/opencode-openrouter-budget/pull/42) [`19446ac`](https://github.com/valeriobelli/opencode-openrouter-budget/commit/19446ac6d6640b128ac2ba3d8b47653976993bab) Thanks [@valeriobelli](https://github.com/valeriobelli)! - Bring back the OpenCode Desktop integration for OpenCode 2.6: the composer pill, the OpenRouter side tab, the `/openrouter-budget` command and the session panel menu item. The GUI is now a plugin folder (`src/plugin.toml`) that OpenCode Desktop runs directly, and it asks only for the capability to call the plugin's own RPC.
+
+- [#42](https://github.com/valeriobelli/opencode-openrouter-budget/pull/42) [`19446ac`](https://github.com/valeriobelli/opencode-openrouter-budget/commit/19446ac6d6640b128ac2ba3d8b47653976993bab) Thanks [@valeriobelli](https://github.com/valeriobelli)! - Require OpenCode 2.6 or later (`@opencode/plugin` ^2.6.0, `@opentui/solid` >=0.9.18), and remove the desktop GUI built for the old Electron API, which OpenCode 2.6 no longer loads.
+
 ## 0.6.0
 
 ### Minor Changes
