@@ -219,7 +219,7 @@ export function createDialogOpener(deps: DialogDeps): () => Promise<void> {
       () => {},
     )
     // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/plugin/api.tsx#L364-L365 show() calls replace()
-    // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L519-L520 replace() resets size and centring
+    // upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L520-L521 replace() resets size and centring
     deps.context.ui.dialog.set({ size: 'xlarge', centered: true })
   }
 }
