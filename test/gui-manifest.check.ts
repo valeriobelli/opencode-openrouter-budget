@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import manifest from '../package.json' with { type: 'json' }
 import catalog from '../src/locales/en.json' with { type: 'json' }
+import { ICON, RPC_ID } from '../src/core/ids.ts'
 import { CostContract } from '../src/server/rpc.ts'
 
 const root = new URL('..', import.meta.url)
@@ -12,8 +13,6 @@ const pluginToml = read('src/plugin.toml')
 const init = read('src/gui/init.ts')
 
 const tomlString = (key: string) => new RegExp(`^${key} = "([^"]*)"$`, 'm').exec(pluginToml)?.[1]
-const initConstant = (name: string) =>
-  new RegExp(`^const ${name} = '([^']*)'$`, 'm').exec(init)?.[1]
 
 await test('the package exports the desktop GUI manifest and publishes its folder', () => {
   assert.equal(manifest.exports['./gui-experimental'], './src/plugin.toml')
@@ -33,11 +32,11 @@ await test('the manifest version is the package version, which pnpm run version-
 })
 
 await test('the GUI calls the RPC the server registers', () => {
-  assert.equal(initConstant('RPC_ID'), CostContract.id)
+  assert.equal(RPC_ID, CostContract.id)
 })
 
 await test('the GUI icon is one of its own icons', () => {
-  const [plugin, name] = (initConstant('ICON') ?? '').split(':')
+  const [plugin, name] = ICON.split(':')
 
   assert.equal(plugin, tomlString('id'))
   assert.ok(existsSync(new URL(`src/icons/${name}.svg`, root)), `src/icons/${name}.svg is missing`)

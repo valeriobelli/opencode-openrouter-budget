@@ -2,6 +2,7 @@ import plugin from '@opencode/plugin'
 import ui from '@opencode/ui'
 import { clock } from '../core/format.ts'
 import { hasText } from '../core/known.ts'
+import { ICON, RPC_ID } from '../core/ids.ts'
 import {
   budgetLines,
   entryDetail,
@@ -16,10 +17,8 @@ import type { SummaryResult, WalletSnapshot } from '../server/rpc.ts'
 
 type Entry = SummaryResult['entries'][number]
 
-const RPC_ID = 'openrouter-budget'
 const OWN_SERVER = 'local'
 const PANEL_ID = 'main'
-const ICON = 'openrouter-budget:openrouter'
 const RPC_EVENT = `rpc.${RPC_ID}.`
 
 const failureText = (error: unknown) => (error instanceof Error ? error.message : String(error))
