@@ -328,13 +328,17 @@ export function createBudgetStore(host: StoreHost) {
     const refreshed = walletOf(reply)?.wallet ?? null
     const newest = sentIn === generation && version === walletVersion
 
-    if (!reply.ok && newest) {
-      unavailable = true
-      host.changed()
+    if (!reply.ok) {
+      if (newest) {
+        unavailable = true
+        host.changed()
+      }
+
+      throw new Error(reply.error ?? 'failed')
     }
 
     if (!refreshed) {
-      throw new Error(reply.ok ? 'OpenRouter returned no wallet data' : (reply.error ?? 'failed'))
+      throw new Error('OpenRouter returned no wallet data')
     }
 
     if (newest) {
