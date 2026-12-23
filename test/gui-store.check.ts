@@ -378,6 +378,20 @@ await test('reads only the wallet and summary shapes the server sends', () => {
   assert.equal(isSummary({ ...summaryOf('s1', []), wallet: { at: 'now' } }), false)
 })
 
+await test('a summary accepts an entry recorded before BYOK costs', () => {
+  const legacyEntry = {
+    ts: 1,
+    kind: 'primary',
+    model: 'a/b',
+    cost: 0.5,
+    promptTokens: 1,
+    completionTokens: 1,
+    generationID: 'gen-0',
+  }
+
+  assert.equal(isSummary({ ...summaryOf('s1', []), entries: [legacyEntry] }), true)
+})
+
 await test('following a session hydrates it, and loads its requests only while the panel is open', async () => {
   const host = fakeHost()
 
