@@ -1,4 +1,4 @@
-import type { SummaryResult, UpdatedEvent, WalletSnapshot } from '../server/rpc.ts'
+import type { CostContract, SummaryResult, UpdatedEvent, WalletSnapshot } from '../server/rpc.ts'
 import { shouldHydrate, totalsFromSummary, type SessionTotals } from './session-lines.ts'
 
 type Kind = 'number' | 'string' | 'boolean' | 'null' | 'undefined' | 'object'
@@ -102,7 +102,7 @@ export function isSummary(value: unknown): value is SummaryResult {
 
 const isUpdated = (value: unknown): value is UpdatedEvent => matches(value, UPDATED)
 
-export type BudgetMethod = 'summary' | 'wallet' | 'refresh'
+export type BudgetMethod = keyof (typeof CostContract)['methods']
 
 export interface RpcReply {
   readonly ok: boolean
