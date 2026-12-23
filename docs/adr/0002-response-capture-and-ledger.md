@@ -5,7 +5,7 @@
 
 ## Context
 
-The server plugin (`src/index.ts`) reads usage from OpenRouter responses that OpenCode is already streaming to the model loop. A failure in the plugin must never affect the model's response.
+The server plugin (`src/server/index.ts`) reads usage from OpenRouter responses that OpenCode is already streaming to the model loop. A failure in the plugin must never affect the model's response.
 
 ## Decision
 

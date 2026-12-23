@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { SummaryResult, WalletSnapshot } from '../src/rpc.ts'
+import type { SummaryResult, WalletSnapshot } from '../src/server/rpc.ts'
 import {
   entryByok,
   entryCost,
@@ -11,7 +11,7 @@ import {
   totalsFromSummary,
   unknownByokCount,
   type SessionTotals,
-} from '../src/session-lines.ts'
+} from '../src/core/session-lines.ts'
 import {
   budgetTone,
   byokCountedNote,
@@ -28,7 +28,7 @@ import {
   tightestBudgetShare,
   toneFor,
   walletDetailLines,
-} from '../src/wallet-budget.ts'
+} from '../src/core/wallet-budget.ts'
 
 type Entry = SummaryResult['entries'][number]
 

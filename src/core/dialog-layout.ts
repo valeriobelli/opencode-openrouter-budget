@@ -1,5 +1,5 @@
 import { balance, clock, count, money } from './format.ts'
-import type { SummaryResult, WalletSnapshot } from './rpc.ts'
+import type { SummaryResult, WalletSnapshot } from '../server/rpc.ts'
 import { atLeastMark } from './session-lines.ts'
 import { ACTIVITY_URL, byokCountedNote, keyRemaining } from './wallet-budget.ts'
 
@@ -43,7 +43,7 @@ const LABEL_GAP = 2
 const SCROLLBAR_GUTTER = 1
 const SEPARATOR = ' · '
 
-// upstream: https://github.com/anomalyco/opencode/blob/v2.4.4/packages/tui/src/ui/dialog.tsx#L83 the host dialog box has one line of top padding
+// upstream: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/tui/src/ui/dialog.tsx#L119 the host dialog box has one line of top padding
 const HOST_TOP_PADDING_LINES = 1
 const COST_DIALOG_CHROME_LINES = {
   titleRow: 1,

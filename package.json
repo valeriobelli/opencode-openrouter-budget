@@ -25,36 +25,35 @@
   },
   "files": [
     "src",
-    "dist",
     "tsconfig.json",
     "README.md",
     "LICENSE"
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./src/index.ts",
+  "main": "./src/server/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./tui": "./src/tui.tsx",
-    "./rpc": "./src/rpc.ts",
-    "./gui-experimental": "./dist/gui-experimental.cjs",
+    ".": "./src/server/index.ts",
+    "./tui": "./src/tui/index.tsx",
+    "./rpc": "./src/server/rpc.ts",
+    "./gui-experimental": "./src/plugin.toml",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p src/gui",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "fallow": "fallow --skip health && fallow health --css",
     "openspec": "OPENSPEC_TELEMETRY=0 OPENSPEC_NO_COMPLETIONS=1 OPENSPEC_NO_UPDATE_CHECK=1 openspec",
     "specs": "OPENSPEC_TELEMETRY=0 OPENSPEC_NO_COMPLETIONS=1 OPENSPEC_NO_UPDATE_CHECK=1 openspec validate --all --strict --no-interactive",
-    "test": "pnpm run build && node --test --conditions=browser 'test/*.ts'",
+    "test": "node --test 'test/*.ts'",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run specs && pnpm run test && pnpm run fallow",
     "changeset": "changeset",
+    "version-packages": "changeset version && node scripts/sync-plugin-version.ts",
     "prepare": "lefthook install"
   },
   "devDependencies": {
@@ -64,8 +63,8 @@
     "@commitlint/config-conventional": "21.2.3",
     "@commitlint/types": "21.2.3",
     "@fission-ai/openspec": "2.3.0",
-    "@opencode/plugin": "^2.4.4",
-    "@opentui/solid": "^0.8.4",
+    "@opencode/plugin": "^2.6.4",
+    "@opentui/solid": "^0.9.18",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "24.19.2",
     "eslint-plugin-solid": "0.20.1",
@@ -76,13 +75,11 @@
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
     "solid-js": "^1.9.12",
-    "typescript": "7.0.2",
-    "vite": "^8.4.1",
-    "vite-plugin-solid": "^2.11.17"
+    "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@opencode/plugin": "^2.0.29",
-    "@opentui/solid": ">=0.5.17",
+    "@opencode/plugin": "^2.6.0",
+    "@opentui/solid": ">=0.9.18",
     "effect": "^4.0.1",
     "solid-js": "^1.9.12"
   },

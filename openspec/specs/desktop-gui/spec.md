@@ -6,15 +6,6 @@ The OpenRouter composer pill, side panel and command in OpenCode Desktop: what t
 
 ## Requirements
 
-### Requirement: The desktop entry point loads in the desktop main process
-
-The package's `./gui-experimental` entry point SHALL load in OpenCode Desktop's main process, where only the modules the host shares with plugins are available, without running its window setup. It SHALL provide a desktop plugin with a window setup, an SVG logo and English texts titled `OpenRouter`.
-
-#### Scenario: Main process loads the entry point
-
-- **WHEN** OpenCode Desktop's main process loads the built `./gui-experimental` entry point with only the host's shared modules
-- **THEN** it loads without error and provides a window setup, an SVG logo and the title `OpenRouter`
-
 ### Requirement: The pill shows only for sessions the plugin can track
 
 The composer pill SHALL show only when the composer's model is an OpenRouter model and the session runs on the app's own (built-in) server, because the desktop GUI reads spend from that server only.
@@ -73,12 +64,17 @@ The pill menu SHALL list, each only when known: the last request (`Last <model>`
 
 ### Requirement: The command toggles the panel
 
-The `/openrouter-budget` command (title `OpenRouter budget`) SHALL close the `OpenRouter` side panel for the current session when it is visible, and show it otherwise. The command SHALL be disabled without a current session. The session panel menu SHALL offer `OpenRouter budget`, which opens the panel.
+The `/openrouter-budget` command (title `OpenRouter budget`) SHALL close the `OpenRouter` side panel for the current session when it is visible, and show it otherwise. The command SHALL be offered only while a session is open. The session panel menu SHALL offer `OpenRouter budget`, which opens the panel.
 
 #### Scenario: Run the command twice
 
 - **WHEN** the user runs `/openrouter-budget` twice in a session
 - **THEN** the panel opens, then closes
+
+#### Scenario: No session open
+
+- **WHEN** no session is open
+- **THEN** the command palette and the slash list do not offer `/openrouter-budget`
 
 ### Requirement: The panel covers built-in server sessions only
 
@@ -144,3 +140,26 @@ When the first load of the session's requests fails, the panel SHALL read `OpenR
 - **WHEN** the panel has shown a session's requests and the next reload fails
 - **THEN** the panel keeps the earlier figures
 - **AND** it shows `Could not update the requests` and Retry
+
+### Requirement: OpenCode Desktop loads the GUI from its plugin folder
+
+The package's `./gui-experimental` entry point SHALL resolve to a `plugin.toml` manifest inside a folder the package publishes. The manifest SHALL name a window entry that exists in that folder and SHALL ask only for the capability to call server plugin RPC. The GUI SHALL call the RPC that the server part registers, and SHALL use an icon from its own folder.
+
+#### Scenario: Desktop resolves the GUI part
+
+- **WHEN** OpenCode Desktop resolves the package's `./gui-experimental` entry point
+- **THEN** it gets a `plugin.toml` manifest whose window entry exists in the published folder
+
+#### Scenario: Capabilities the GUI asks for
+
+- **WHEN** OpenCode Desktop asks the user to enable the GUI
+- **THEN** the only capability it lists is calling server plugin RPC
+
+### Requirement: The panel shows that it is loading
+
+When the side panel opens on a built-in server session before that session's requests have loaded, it SHALL read `Loading the session's requests…`.
+
+#### Scenario: Panel opens before the requests arrive
+
+- **WHEN** the panel opens on a built-in server session whose requests are still loading
+- **THEN** it reads `Loading the session's requests…`

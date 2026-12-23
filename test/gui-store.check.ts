@@ -1,283 +1,418 @@
 import assert from 'node:assert/strict'
-import { createRoot, createSignal } from 'solid-js'
-import type { GuiContext } from '../src/gui/definition.ts'
-import { createBudgetStore, refreshWithToast, type BudgetStore } from '../src/gui/store.ts'
-import type { SummaryResult, UpdatedEvent, WalletSnapshot } from '../src/rpc.ts'
+import { test } from 'node:test'
+import {
+  createBudgetStore,
+  directoryFor,
+  isSummary,
+  isWallet,
+  type BudgetMethod,
+  type RpcReply,
+} from '../src/core/store.ts'
+import type { SummaryResult, WalletSnapshot } from '../src/server/rpc.ts'
 
-interface Deferred<T> {
-  promise: Promise<T>
-  resolve: (value: T) => void
-  reject: (error: unknown) => void
+interface Call {
+  readonly method: BudgetMethod
+  readonly input: Readonly<Record<string, string>>
+  readonly reply: PromiseWithResolvers<RpcReply>
 }
 
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void
-  let reject!: (error: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+function fakeHost() {
+  const calls: Call[] = []
+
+  const store = createBudgetStore({
+    call: (method, input) => {
+      const reply = Promise.withResolvers<RpcReply>()
+
+      calls.push({ method, input, reply })
+
+      return reply.promise
+    },
+    changed: () => {},
+    spawn: (job) => {
+      void job()
+    },
   })
 
-  return { promise, resolve, reject }
+  const answer = async (index: number, output: unknown) => {
+    calls[index]?.reply.resolve({ ok: true, json: { output } })
+    await settle()
+  }
+
+  const fail = async (index: number) => {
+    calls[index]?.reply.resolve({ ok: false, error: 'rpc.unavailable' })
+    await settle()
+  }
+
+  return { store, calls, answer, fail }
 }
 
-interface FakeContract {
-  wallet: () => Promise<{ wallet: WalletSnapshot | null }>
-  refresh: () => Promise<{ wallet: WalletSnapshot | null }>
-  summary: (
-    input: { sessionID: string },
-    options?: { signal?: AbortSignal },
-  ) => Promise<SummaryResult>
-  emit: (name: 'updated' | 'wallet.updated', data: unknown) => void
-  events: {
-    on: (name: string, listener: (event: { data: unknown }) => void) => () => void
+const entry = (ts: number, model: string): SummaryResult['entries'][number] => ({
+  ts,
+  kind: 'chat',
+  model,
+  cost: 0.01,
+  byokCost: 0,
+  promptTokens: 10,
+  completionTokens: 5,
+  generationID: `gen-${ts}`,
+})
+
+function summaryOf(sessionID: string, models: string[]): SummaryResult {
+  return {
+    session: {
+      sessionID,
+      startedAt: 0,
+      totalUSD: 0.01 * models.length,
+      byokUSD: 0,
+      unknownBYOK: 0,
+      requests: models.length,
+    },
+    entries: models.map((model, index) => entry(index, model)),
+    wallet: null,
   }
 }
 
-function fakeClient(overrides: Partial<FakeContract> = {}) {
-  const listeners = new Map<string, Set<(event: { data: unknown }) => void>>()
+const wallet: WalletSnapshot = { at: 1, keyLimit: 100, keyLimitRemaining: 50 }
 
-  const contract: FakeContract = {
-    wallet: () => Promise.resolve({ wallet: null }),
-    refresh: () => Promise.resolve({ wallet: null }),
-    summary: () => Promise.reject(new Error('summary not stubbed')),
-    ...overrides,
-    emit: (name, data) => {
-      for (const listener of listeners.get(name) ?? []) {
-        listener({ data })
-      }
-    },
-    events: {
-      on: (name, listener) => {
-        const set = listeners.get(name) ?? new Set()
-
-        set.add(listener)
-        listeners.set(name, set)
-
-        return () => set.delete(listener)
-      },
-    },
-  }
-
-  return { contract, client: { rpc: () => contract } }
+const fakeFolders = {
+  session: (sessionID: string) => (sessionID === 's1' ? { directory: '/sessions/s1' } : null),
+  routed: () => ({ directory: '/routed' }),
 }
 
-interface ToastCall {
-  variant: string
-  title: string
-  description?: string
-}
+await test("a session request goes to that session's folder", () => {
+  assert.equal(directoryFor({ sessionID: 's1' }, fakeFolders), '/sessions/s1')
+})
 
-function createHarness(initial: ReturnType<typeof fakeClient>) {
-  const [client, setClient] = createSignal(initial.client)
-  const toasts: ToastCall[] = []
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const ctx = {
-    get client() {
-      return client()
-    },
-    t: (key: string) => key,
-    toast: {
-      show: (toast: ToastCall) => toasts.push(toast),
-    },
-  } as unknown as GuiContext
+await test("a request without a session goes to the routed session's folder", () => {
+  assert.equal(directoryFor({}, fakeFolders), '/routed')
+})
 
-  let store!: BudgetStore
-  let dispose!: () => void
+await test('a session the app does not know gets no folder rather than the routed one', () => {
+  assert.equal(directoryFor({ sessionID: 's2' }, fakeFolders), undefined)
+})
 
-  createRoot((cleanup) => {
-    dispose = cleanup
-    store = createBudgetStore(ctx)
-  })
+await test('hydrates a session once from its summary', async () => {
+  const host = fakeHost()
 
-  return { ctx, store, setClient, toasts, dispose }
-}
+  host.store.hydrate('s1')
+  host.store.hydrate('s1')
+  await host.answer(0, summaryOf('s1', ['a/one', 'a/two']))
 
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  assert.equal(host.calls.length, 1)
+  assert.deepEqual(host.calls[0]?.input, { sessionID: 's1' })
+  assert.equal(host.store.session('s1')?.requests, 2)
+  assert.equal(host.store.session('s1')?.lastModel, 'a/two')
+  assert.equal(host.store.unavailable(), false)
+})
 
-const emptySummary: SummaryResult = {
-  session: {
+await test('asks again for a session whose first summary load failed', async () => {
+  const host = fakeHost()
+
+  host.store.hydrate('s1')
+  await host.fail(0)
+  host.store.hydrate('s1')
+
+  assert.equal(host.store.unavailable(), true)
+  assert.equal(host.store.session('s1'), undefined)
+  assert.equal(host.calls.length, 2)
+  assert.deepEqual(host.calls[1]?.input, { sessionID: 's1' })
+})
+
+await test('an updated event sets the session totals and reloads its open request list', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', ['a/one']))
+
+  host.store.applyUpdated({
     sessionID: 's1',
-    startedAt: 0,
-    totalUSD: 0,
-    byokUSD: 0,
+    totalUSD: 0.2,
+    byokUSD: 0.1,
     unknownBYOK: 0,
-    requests: 0,
-  },
-  entries: [],
-  wallet: null,
-}
-
-async function testRefreshClearsStaleReason() {
-  let walletReply: WalletSnapshot = { at: 1, reason: 'No OpenRouter credential' }
-  const initial = fakeClient({
-    wallet: () => Promise.resolve({ wallet: walletReply }),
-    refresh: () => Promise.resolve({ wallet: walletReply }),
-  })
-  const harness = createHarness(initial)
-
-  await flush()
-  assert.equal(harness.store.wallet()?.reason, 'No OpenRouter credential')
-
-  walletReply = { at: 2, keyLimit: 100, keyLimitRemaining: 90 }
-  await refreshWithToast(harness.ctx, harness.store)
-
-  assert.equal(harness.store.wallet()?.reason, undefined)
-  assert.equal(harness.store.wallet()?.keyLimitRemaining, 90)
-  assert.deepEqual(harness.toasts, [{ variant: 'success', title: 'wallet.refreshed' }])
-
-  walletReply = { at: 3, reason: 'key info failed: 500' }
-  await refreshWithToast(harness.ctx, harness.store)
-
-  assert.deepEqual(harness.toasts.at(-1), {
-    variant: 'error',
-    title: 'wallet.failed',
-    description: 'key info failed: 500',
+    lastModel: 'a/two',
+    lastCost: 0.19,
+    lastByokCost: 0.1,
+    requests: 2,
   })
 
-  harness.dispose()
-}
+  assert.equal(host.store.session('s1')?.totalUSD, 0.2)
+  assert.equal(host.store.session('s1')?.requestsLowerBound, false)
+  assert.equal(host.calls[1]?.method, 'summary')
+  await host.answer(1, summaryOf('s1', ['a/one', 'a/two']))
+  assert.equal(host.store.requests('s1')?.summary?.entries.length, 2)
+})
 
-async function testOutOfOrderWalletReplyIsDropped() {
-  const slowLoad = deferred<{ wallet: WalletSnapshot | null }>()
-  const fastRefresh = deferred<{ wallet: WalletSnapshot | null }>()
-  const initial = fakeClient({
-    wallet: () => slowLoad.promise,
-    refresh: () => fastRefresh.promise,
-  })
-  const harness = createHarness(initial)
+await test('an updated event it cannot read reloads the wallet and every open request list', async () => {
+  const host = fakeHost()
 
-  await flush()
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', []))
+  host.store.applyUpdated({ data: { sessionID: 's1' } })
 
-  const refreshing = harness.store.refresh()
-
-  fastRefresh.resolve({ wallet: { at: 20, keyLimitRemaining: 50 } })
-  await refreshing
-  assert.equal(harness.store.wallet()?.at, 20)
-
-  slowLoad.resolve({ wallet: { at: 10, keyLimitRemaining: 99 } })
-  await flush()
-  assert.equal(harness.store.wallet()?.at, 20, 'older loadWallet must not overwrite newer refresh')
-
-  harness.dispose()
-}
-
-async function testStaleClientRejectionAndGenerationBump() {
-  const oldSummary = deferred<SummaryResult>()
-  const oldRefresh = deferred<{ wallet: WalletSnapshot | null }>()
-  const first = fakeClient({
-    wallet: () => Promise.resolve({ wallet: { at: 1 } }),
-    summary: () => oldSummary.promise,
-    refresh: () => oldRefresh.promise,
-  })
-  const second = fakeClient({
-    wallet: () => Promise.resolve({ wallet: { at: 2 } }),
-    summary: () => Promise.resolve(emptySummary),
-  })
-  const harness = createHarness(first)
-
-  await flush()
-  assert.equal(harness.store.clientGeneration(), 1)
-
-  const staleSummary = harness.store.summary('s1').catch(() => undefined)
-  const staleRefresh = harness.store.refresh().catch(() => undefined)
-
-  harness.setClient(second.client)
-  await flush()
-
-  assert.equal(harness.store.clientGeneration(), 2)
-  assert.equal(harness.store.unavailable(), false)
-  assert.equal(harness.store.wallet()?.at, 2)
-
-  oldSummary.reject(new Error('old server gone'))
-  oldRefresh.reject(new Error('old server gone'))
-  await Promise.all([staleSummary, staleRefresh])
-  await flush()
-
-  assert.equal(
-    harness.store.unavailable(),
-    false,
-    'replaced client error must not flip unavailable',
+  assert.deepEqual(
+    host.calls.slice(1).map((call) => call.method),
+    ['summary', 'wallet'],
   )
-  assert.equal(harness.store.wallet()?.at, 2)
+})
 
-  const seen: UpdatedEvent[] = []
+await test('the first failed load of the requests shows as failed', async () => {
+  const host = fakeHost()
 
-  harness.store.onUpdated((event) => seen.push(event))
+  host.store.loadRequests('s1')
+  assert.equal(host.store.requests('s1')?.status, 'loading')
+  await host.fail(0)
 
-  second.contract.emit('updated', {
-    sessionID: 's1',
-    totalUSD: 0.12,
+  assert.equal(host.store.requests('s1')?.status, 'failed')
+  assert.equal(host.store.requests('s1')?.summary, null)
+})
+
+await test('a failed reload keeps the last requests and marks them stale until a reload succeeds', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', ['a/one']))
+  host.store.loadRequests('s1')
+  await host.fail(1)
+
+  assert.equal(host.store.requests('s1')?.stale, true)
+  assert.equal(host.store.requests('s1')?.summary?.entries.length, 1)
+
+  host.store.loadRequests('s1')
+  await host.answer(2, summaryOf('s1', ['a/one', 'a/two']))
+
+  assert.equal(host.store.requests('s1')?.stale, false)
+  assert.equal(host.store.requests('s1')?.summary?.entries.length, 2)
+})
+
+await test('a summary sent before a reconnect cannot mark the budget unavailable or replace the list', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  host.store.reconnect()
+  await host.answer(1, summaryOf('s1', ['new']))
+  await host.answer(2, { wallet: null })
+  await host.fail(0)
+
+  assert.equal(host.store.unavailable(), false)
+
+  assert.deepEqual(
+    host.store.requests('s1')?.summary?.entries.map((item) => item.model),
+    ['new'],
+  )
+})
+
+await test('a failed summary sent before a newer one cannot mark the budget unavailable', async () => {
+  const host = fakeHost()
+
+  host.store.hydrate('a')
+  host.store.hydrate('b')
+  await host.answer(1, summaryOf('b', ['b/one']))
+  await host.fail(0)
+
+  assert.equal(host.store.unavailable(), false)
+})
+
+await test('a live update is newer than the summaries already in flight', async () => {
+  const host = fakeHost()
+
+  host.store.hydrate('a')
+
+  host.store.applyUpdated({
+    sessionID: 'z',
+    totalUSD: 0.2,
     byokUSD: 0,
     unknownBYOK: 0,
-    lastModel: 'm',
-    lastCost: 0.12,
-    lastByokCost: 0,
+    lastModel: null,
+    lastCost: 0.19,
+    lastByokCost: null,
     requests: 1,
   })
-  assert.equal(seen.length, 1)
-  assert.equal(harness.store.session('s1')?.requests, 1)
+  await host.fail(0)
 
-  harness.dispose()
-}
+  assert.equal(host.store.unavailable(), false)
+})
 
-async function testAbortedSummaryDoesNotMarkUnavailable() {
-  const controller = new AbortController()
-  const initial = fakeClient({
-    wallet: () => Promise.resolve({ wallet: { at: 1 } }),
-    summary: (_input, options) => {
-      assert.equal(options?.signal, controller.signal)
-      controller.abort()
+await test('a late reply for one session never shows under another, nor over a newer reply', async () => {
+  const host = fakeHost()
 
-      return Promise.reject(new DOMException('aborted', 'AbortError'))
-    },
-  })
-  const harness = createHarness(initial)
+  host.store.loadRequests('a')
+  host.store.loadRequests('b')
+  host.store.loadRequests('b')
+  await host.answer(2, summaryOf('b', ['b/new']))
+  await host.answer(1, summaryOf('b', ['b/old', 'b/older']))
+  await host.answer(0, summaryOf('a', ['a/one']))
 
-  await flush()
+  assert.deepEqual(
+    host.store.requests('b')?.summary?.entries.map((item) => item.model),
+    ['b/new'],
+  )
 
-  await assert.rejects(() => harness.store.summary('s1', controller.signal))
-  assert.equal(harness.store.unavailable(), false)
+  assert.deepEqual(
+    host.store.requests('a')?.summary?.entries.map((item) => item.model),
+    ['a/one'],
+  )
+})
 
-  harness.dispose()
-}
+await test('a reply to a request made before the list was forgotten is ignored on reopen', async () => {
+  const host = fakeHost()
 
-async function testUpdateWithoutLowerBoundMarksClearsStaleMarks() {
-  const initial = fakeClient()
-  const harness = createHarness(initial)
+  host.store.loadRequests('s1')
+  host.store.forget('s1')
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', ['old']))
 
-  await flush()
+  assert.equal(host.store.requests('s1')?.status, 'loading')
+  assert.equal(host.store.requests('s1')?.summary, null)
 
-  const update = {
+  await host.answer(1, summaryOf('s1', ['new']))
+
+  assert.deepEqual(
+    host.store.requests('s1')?.summary?.entries.map((item) => item.model),
+    ['new'],
+  )
+})
+
+await test('forgetting a session drops its request list', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', ['a/one']))
+  host.store.forget('s1')
+
+  assert.equal(host.store.requests('s1'), undefined)
+})
+
+await test('an updated event does not reload a request list that was forgotten', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  host.store.forget('s1')
+
+  host.store.applyUpdated({
     sessionID: 's1',
-    totalUSD: 0.12,
-    byokUSD: 0,
-    unknownBYOK: 1000,
-    lastModel: 'm',
-    lastCost: 0.12,
-    lastByokCost: null,
-    requests: 1000,
+    totalUSD: 0.2,
+    byokUSD: 0.1,
+    unknownBYOK: 0,
+    lastModel: 'a/two',
+    lastCost: 0.19,
+    lastByokCost: 0.1,
+    requests: 2,
+  })
+
+  assert.equal(host.calls.length, 1)
+})
+
+await test('refreshing the wallet stores the new wallet', async () => {
+  const host = fakeHost()
+  const refreshed = host.store.refreshWallet()
+
+  host.calls[0]?.reply.resolve({ ok: true, json: { output: { wallet } } })
+
+  assert.deepEqual(await refreshed, wallet)
+  assert.deepEqual(host.store.wallet(), wallet)
+})
+
+await test('a failed wallet refresh throws and marks the budget unavailable', async () => {
+  const host = fakeHost()
+  const refreshed = host.store.refreshWallet()
+
+  host.calls[0]?.reply.resolve({ ok: false, error: 'rpc.unavailable' })
+
+  await assert.rejects(refreshed, /rpc\.unavailable/)
+  assert.equal(host.store.unavailable(), true)
+})
+
+await test('an older wallet load does not overwrite a newer one', async () => {
+  const host = fakeHost()
+
+  host.store.loadWallet()
+  host.store.loadWallet()
+  await host.answer(1, { wallet })
+  await host.answer(0, { wallet: { at: 0 } })
+
+  assert.deepEqual(host.store.wallet(), wallet)
+})
+
+await test("the panel version changes with its own requests and the wallet, not with another session's", async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('a')
+  const initial = host.store.panelVersion('a')
+
+  host.store.loadRequests('b')
+  assert.equal(host.store.panelVersion('a'), initial)
+
+  host.store.loadRequests('a')
+  assert.notEqual(host.store.panelVersion('a'), initial)
+
+  const reloaded = host.store.panelVersion('a')
+
+  host.store.loadWallet()
+  await host.answer(3, { wallet })
+  assert.notEqual(host.store.panelVersion('a'), reloaded)
+})
+
+await test('the panel version keeps changing after a session is forgotten', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('a')
+  const before = host.store.panelVersion('a')
+
+  host.store.forget('a')
+  const forgotten = host.store.panelVersion('a')
+
+  host.store.loadRequests('a')
+
+  assert.notEqual(forgotten, before)
+  assert.notEqual(host.store.panelVersion('a'), forgotten)
+})
+
+await test('reads only the wallet and summary shapes the server sends', () => {
+  assert.equal(isWallet(wallet), true)
+  assert.equal(isWallet({ at: 1, effectiveBudget: { remainingUSD: '3' } }), false)
+  assert.equal(isWallet({ keyLimit: 1 }), false)
+  assert.equal(isSummary(summaryOf('s1', ['a/one'])), true)
+  assert.equal(isSummary({ ...summaryOf('s1', []), entries: [{ ts: 1 }] }), false)
+  assert.equal(isSummary({ ...summaryOf('s1', []), wallet: { at: 'now' } }), false)
+})
+
+await test('a summary accepts an entry recorded before BYOK costs', () => {
+  const legacyEntry = {
+    ts: 1,
+    kind: 'primary',
+    model: 'a/b',
+    cost: 0.5,
+    promptTokens: 1,
+    completionTokens: 1,
+    generationID: 'gen-0',
   }
 
-  initial.contract.emit('updated', {
-    ...update,
-    requestsLowerBound: true,
-    unknownBYOKLowerBound: true,
-  })
-  assert.equal(harness.store.session('s1')?.requestsLowerBound, true)
+  assert.equal(isSummary({ ...summaryOf('s1', []), entries: [legacyEntry] }), true)
+})
 
-  initial.contract.emit('updated', { ...update, requests: 1001 })
+await test('following a session hydrates it, and loads its requests only while the panel is open', async () => {
+  const host = fakeHost()
 
-  assert.equal(harness.store.session('s1')?.requestsLowerBound, false)
-  assert.equal(harness.store.session('s1')?.unknownBYOKLowerBound, false)
+  host.store.follow('closed', false)
+  host.store.follow('open', true)
+  host.store.follow('open', true)
 
-  harness.dispose()
-}
+  assert.deepEqual(
+    host.calls.map((call) => call.input.sessionID),
+    ['closed', 'open', 'open'],
+  )
+  await host.answer(2, summaryOf('open', ['a/one']))
+  assert.equal(host.store.requests('open')?.status, 'ready')
+  assert.equal(host.store.requests('closed'), undefined)
+})
 
-await testRefreshClearsStaleReason()
-await testUpdateWithoutLowerBoundMarksClearsStaleMarks()
-await testOutOfOrderWalletReplyIsDropped()
-await testStaleClientRejectionAndGenerationBump()
-await testAbortedSummaryDoesNotMarkUnavailable()
+await test('the pill hides without totals once the budget is unavailable', async () => {
+  const host = fakeHost()
 
-console.log('gui store tests passed')
+  assert.equal(host.store.hidesPill('s1'), false)
+  host.store.hydrate('s1')
+  await host.fail(0)
+  assert.equal(host.store.hidesPill('s1'), true)
+})

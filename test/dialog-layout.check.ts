@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type DialogLayout, type Line, layoutDialog, listHeight } from '../src/dialog-layout.ts'
-import type { SummaryResult } from '../src/rpc.ts'
+import {
+  type DialogLayout,
+  type Line,
+  layoutDialog,
+  listHeight,
+} from '../src/core/dialog-layout.ts'
+import type { SummaryResult } from '../src/server/rpc.ts'
 
 type Entry = SummaryResult['entries'][number]
 type Wallet = NonNullable<SummaryResult['wallet']>

@@ -104,10 +104,9 @@ plugin API, so it may need updates as OpenCode changes):
   details. Open it from the pill, the side region's **+** menu, the command
   palette, or `/openrouter-budget`.
 
-It needs OpenCode Desktop 2.4.4 or later, and covers sessions on the app's
-own server. Desktop loads GUI plugins from its own background server, so add
-the plugin to the **global** `opencode.json(c)` (see the install section
-below); a project-level config does not load the desktop integration.
+The first time it loads, OpenCode Desktop asks you to enable the plugin's GUI.
+It asks for one capability: calling this plugin's own server RPC. It covers
+sessions on the app's own server only.
 
 ## Install
 
@@ -131,6 +130,7 @@ You can also pin a version:
 
 ### Requirements
 
+- OpenCode 2.6 or later.
 - OpenRouter must be connected (via `/connect` or the `OPENROUTER_API_KEY`
   credential). The plugin resolves the key from OpenCode's credential store
   at runtime; it never asks for one itself.
@@ -154,10 +154,11 @@ You can also pin a version:
   schemas, exposed through Standard Schema v1.
 - The TUI plugin subscribes over the plugin RPC channel and renders the
   sidebar block and the `/openrouter-budget` dialog.
-- The desktop GUI part (`./gui-experimental`) is a prebuilt bundle
-  (`pnpm build`, Vite with OpenCode's `gui()` preset) that subscribes over
-  the same RPC channel and renders the composer pill and the OpenRouter side
-  tab.
+- The desktop GUI part is `src/` itself: `./gui-experimental` points at
+  `src/plugin.toml`, and OpenCode Desktop runs `src/gui/init.ts` and the
+  modules it imports directly, with no build step. It calls the same RPC
+  through `Server.RpcAsync` and listens for its events to render the composer
+  pill and the OpenRouter side tab.
 
 ## Privacy
 
@@ -198,11 +199,28 @@ Local-directory loading resolves `server.ts`, `tui.ts`, and `rpc.ts` at the
 package root, so keep those shims in sync with `src/`. OpenCode reloads
 plugin files on save.
 
-The desktop GUI is a prebuilt bundle: `./gui-experimental` resolves through
-the `exports` map in `package.json` to `dist/gui-experimental.cjs`, which is
-not committed. Run `pnpm build` once before OpenCode Desktop can load the GUI
-from a checkout, or `pnpm build --watch` while developing; OpenCode Desktop
-reloads the GUI on every rebuild.
+The source is split by where it runs:
+
+- `src/server/` — the server plugin, the RPC contract (`rpc.ts`) and the
+  OpenRouter decoders. It may use any package.
+- `src/tui/` — the TUI plugin. From `src/server/` it imports only the RPC
+  contract.
+- `src/gui/` — the desktop window half. It imports only `@opencode/plugin`,
+  `@opencode/ui`, `src/core/` and types from `src/server/`.
+- `src/core/` — plain TypeScript shared by the other parts: text,
+  formatting, parsing, the dialog layout and the desktop budget store. It
+  imports no packages and, from `src/server/`, only types, because OpenCode
+  Desktop loads it too. Desktop has no `Intl`, so it formats without locale
+  APIs.
+
+`src/plugin.toml`, `src/locales/` and `src/icons/` belong to the desktop GUI.
+Nothing imports from `src/tui/` or `src/gui/`. `pnpm run lint` enforces these
+rules.
+
+To try the desktop GUI from a checkout, run
+`opencode-desktop --plugin-dir src --plugin-hot`, which loads the folder
+without asking and reloads it on save. The server part still has to be in
+your `plugins` config, since the GUI reads everything through its RPC.
 
 ## License
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { WalletSnapshot } from '../src/rpc.ts'
-import { walletFailureToastMessage } from '../src/rpc-failure.ts'
-import { createWalletLoader, type WalletToast } from '../src/wallet-loader.ts'
+import type { WalletSnapshot } from '../src/server/rpc.ts'
+import { walletFailureToastMessage } from '../src/tui/rpc-failure.ts'
+import { createWalletLoader, type WalletToast } from '../src/tui/wallet-loader.ts'
 
 const unregisteredContract = { type: 'rpc.unavailable', message: 'RPC is unavailable: x' }
 const unregisteredMethod = { type: 'rpc.method_not_found', message: 'Unknown RPC method: x.y' }

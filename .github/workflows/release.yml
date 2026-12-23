@@ -49,6 +49,8 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action/version@v2.1.2
+        with:
+          script: pnpm run version-packages
 
   pack:
     name: Pack packages
@@ -68,7 +70,6 @@ jobs:
         with:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - id: pack
         uses: changesets/action/pack@v2.1.2
         with:

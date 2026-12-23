@@ -22,6 +22,6 @@ Two repository-wide sweeps touched far more of the code than any feature did: th
 ## Consequences
 
 - The Desktop integration (`64dc32c`, 14 files) is also skipped, because it is the same size as the oxlint sweep.
-- `src/index.ts` and `src/tui.tsx` are still reported as coupled. Five of their nine shared commits are features that change the server and the TUI together through `CostContract` (`src/rpc.ts`, ADR 4). The other four are small lint and refactoring sweeps. This is expected, so the pair is not hidden.
-- `src/parse.ts` and `src/tui.tsx` are still reported as coupled too. Two of their six shared commits are features; the other four are small lint and refactoring sweeps, too small for the limit to leave out.
+- `src/server/index.ts` and `src/tui/index.tsx` are still reported as coupled. Five of their nine shared commits are features that change the server and the TUI together through `CostContract` (`src/server/rpc.ts`, ADR 4). The other four are small lint and refactoring sweeps. This is expected, so the pair is not hidden.
+- `src/core/parse.ts` and `src/tui/index.tsx` are still reported as coupled too. Two of their six shared commits are features; the other four are small lint and refactoring sweeps, too small for the limit to leave out.
 - Keep each repository-wide lint or format sweep in its own commit, so this limit can leave it out.
