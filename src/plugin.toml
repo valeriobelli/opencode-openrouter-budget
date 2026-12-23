@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "openrouter-budget"
 name = "OpenRouter budget"
-version = "0.6.0"
+version = "0.7.0"
 contract = "1.22"
 entry = "gui/init.ts"
 description = "Real OpenRouter spend for the session: per-request costs, the routed model, key budget and account credits"
