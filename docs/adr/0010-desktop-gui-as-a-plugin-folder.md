@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-19
-- Supersedes: 0007
+- Supersedes: 0004, 0005, 0007, 0008
 
 ## Context
 
@@ -28,10 +28,11 @@ OpenCode 2.6 removed the Electron GUI API (`@opencode/plugin/gui`). OpenCode Des
   - `Sessions.RoutedChanged` and `Server.Connected`
   - the panel's `onFocus`
   - RPC events and buttons
-- **An `updated` event the GUI cannot read reloads everything open.** The docs do not show how Desktop hands over an RPC event's data, so the store reloads the wallet and every open request list instead of dropping the event.
+- **An `updated` event the GUI cannot read reloads everything open.** Desktop delivers an RPC event's payload as `ServerEvent.data`, and the live path reads it directly. The reload recovers from a payload that fails the shape check: the store reloads the wallet and every open request list instead of dropping the event.
 - **The manifest version follows the package version.** The release's version step runs `pnpm run version-packages`, which runs `changeset version` and then `scripts/sync-plugin-version.ts`. The changesets action commits every changed file, so the Version Packages PR carries both versions, and `test/gui-manifest.check.ts` fails when they differ.
 - **Tool settings for host modules.** `.fallowrc.jsonc` lists `src/gui/init.ts` as an entry, because `package.json` exports the manifest and not a script, and it ignores `@opencode/ui`, which the host provides. `oxlint.config.ts` turns off `import/default` and `solid/reactivity` for `src/gui/**`: the npm `@opencode/plugin` has no default export while the host module does, and the GUI does not use Solid.
 - **Styling uses the host's semantic tokens on `ui.*` nodes.** Desktop has no CSS injection, so the hand-scoped stylesheet of ADR 7 is gone.
+- **Partial supersession.** 0004 and 0005 keep their server and TUI parts, and 0008 keeps everything except its GUI Fallow entry. 0007 is superseded in full.
 
 ## Considered options
 
