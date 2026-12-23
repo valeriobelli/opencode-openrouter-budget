@@ -107,16 +107,17 @@ await test('hydrates a session once from its summary', async () => {
   assert.equal(host.store.unavailable(), false)
 })
 
-await test('marks the budget unavailable when the summary fails, without asking again', async () => {
+await test('asks again for a session whose first summary load failed', async () => {
   const host = fakeHost()
 
   host.store.hydrate('s1')
   await host.fail(0)
   host.store.hydrate('s1')
 
-  assert.equal(host.store.session('s1'), undefined)
   assert.equal(host.store.unavailable(), true)
-  assert.equal(host.calls.length, 1)
+  assert.equal(host.store.session('s1'), undefined)
+  assert.equal(host.calls.length, 2)
+  assert.deepEqual(host.calls[1]?.input, { sessionID: 's1' })
 })
 
 await test('an updated event sets the session totals and reloads its open request list', async () => {

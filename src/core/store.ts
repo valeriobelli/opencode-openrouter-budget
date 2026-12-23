@@ -229,6 +229,10 @@ export function createBudgetStore(host: StoreHost) {
 
       if (reply.current) {
         commitSummary(sessionID, reply)
+
+        if (reply.summary === null) {
+          hydrated.delete(sessionID)
+        }
       }
 
       host.changed()
