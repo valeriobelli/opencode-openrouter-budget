@@ -180,12 +180,29 @@ export function createBudgetStore(host: StoreHost) {
   const hydrated = new Set<string>()
   const requests = new Map<string, RequestsState>()
   const attempts = new Map<string, number>()
+  const revisions = new Map<string, number>()
   let wallet: WalletSnapshot | null = null
   let unavailable = false
   let walletVersion = 0
+  let walletRevision = 0
   let generation = 0
   let summaryOrder = 0
   let availableOrder = 0
+
+  const setRequests = (sessionID: string, state: RequestsState | undefined) => {
+    if (state) {
+      requests.set(sessionID, state)
+    } else {
+      requests.delete(sessionID)
+    }
+
+    revisions.set(sessionID, (revisions.get(sessionID) ?? 0) + 1)
+  }
+
+  const setWallet = (next: WalletSnapshot | null) => {
+    wallet = next
+    walletRevision += 1
+  }
 
   const call = (method: BudgetMethod, input: Readonly<Record<string, string>> = {}) =>
     host.call(method, input).catch((error: unknown) => ({ ok: false, error: String(error) }))
@@ -256,7 +273,7 @@ export function createBudgetStore(host: StoreHost) {
 
     attempts.set(sessionID, attempt)
 
-    requests.set(sessionID, {
+    setRequests(sessionID, {
       attempt,
       status: previous?.summary ? 'ready' : 'loading',
       summary: previous?.summary ?? null,
@@ -276,7 +293,7 @@ export function createBudgetStore(host: StoreHost) {
       const current = requests.get(sessionID)
 
       if (current?.attempt === attempt) {
-        requests.set(sessionID, settledRequests(current, reply.summary))
+        setRequests(sessionID, settledRequests(current, reply.summary))
       }
 
       host.changed()
@@ -295,7 +312,11 @@ export function createBudgetStore(host: StoreHost) {
       }
 
       unavailable = loaded === null
-      wallet = loaded ? loaded.wallet : wallet
+
+      if (loaded) {
+        setWallet(loaded.wallet)
+      }
+
       host.changed()
     })
   }
@@ -317,7 +338,7 @@ export function createBudgetStore(host: StoreHost) {
     }
 
     if (newest) {
-      wallet = refreshed
+      setWallet(refreshed)
       unavailable = false
       host.changed()
     }
@@ -361,7 +382,7 @@ export function createBudgetStore(host: StoreHost) {
   }
 
   function forget(sessionID: string): void {
-    requests.delete(sessionID)
+    setRequests(sessionID, undefined)
   }
 
   function reconnect(): void {
@@ -375,6 +396,7 @@ export function createBudgetStore(host: StoreHost) {
     wallet: () => wallet,
     unavailable: () => unavailable,
     hidesPill: (sessionID: string) => !totals.has(sessionID) && unavailable,
+    panelVersion: (sessionID: string) => `${walletRevision}.${revisions.get(sessionID) ?? 0}`,
     hydrate,
     follow,
     loadRequests,

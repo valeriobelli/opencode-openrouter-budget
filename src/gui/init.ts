@@ -42,6 +42,10 @@ const entryRow = (entry: Entry) =>
     ui.text(entryDetail(entry), { size: 12, color: 'text-weak', tabular: true }),
   ])
 
+const entryKey = (entry: Entry) => `${entry.ts}:${entry.generationID ?? ''}`
+
+const entryVersion = (entry: Entry) => JSON.stringify(entry)
+
 function shareBar(share: number | null, tone: 'warning' | 'danger' | undefined) {
   return share === null
     ? null
@@ -129,7 +133,7 @@ export default plugin.defineWindow((ctx) => {
   function requestsSection(summary: SummaryResult) {
     const shown = requestsShown(summary)
     const heading = shown ? I18n.T('panel.requestsShown', shown) : I18n.T('panel.requests')
-    const rows = summary.entries.toReversed().map(entryRow)
+    const rows = ui.each(summary.entries.toReversed(), entryKey, entryVersion, entryRow)
 
     return ui.col({ gap: 4 }, [
       ui.text(heading, { weight: 'semibold' }),
@@ -249,7 +253,7 @@ export default plugin.defineWindow((ctx) => {
     render: (view, props) =>
       view.Memo(
         'panel',
-        `${props.sessionId}:${onOwnServer(props.sessionId)}:${changed.Version()}`,
+        `${props.sessionId}:${onOwnServer(props.sessionId)}:${store.panelVersion(props.sessionId)}`,
         () => panelView(props.sessionId),
       ),
   })

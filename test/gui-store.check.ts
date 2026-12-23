@@ -335,6 +335,40 @@ await test('an older wallet load does not overwrite a newer one', async () => {
   assert.deepEqual(host.store.wallet(), wallet)
 })
 
+await test("the panel version changes with its own requests and the wallet, not with another session's", async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('a')
+  const initial = host.store.panelVersion('a')
+
+  host.store.loadRequests('b')
+  assert.equal(host.store.panelVersion('a'), initial)
+
+  host.store.loadRequests('a')
+  assert.notEqual(host.store.panelVersion('a'), initial)
+
+  const reloaded = host.store.panelVersion('a')
+
+  host.store.loadWallet()
+  await host.answer(3, { wallet })
+  assert.notEqual(host.store.panelVersion('a'), reloaded)
+})
+
+await test('the panel version keeps changing after a session is forgotten', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('a')
+  const before = host.store.panelVersion('a')
+
+  host.store.forget('a')
+  const forgotten = host.store.panelVersion('a')
+
+  host.store.loadRequests('a')
+
+  assert.notEqual(forgotten, before)
+  assert.notEqual(host.store.panelVersion('a'), forgotten)
+})
+
 await test('reads only the wallet and summary shapes the server sends', () => {
   assert.equal(isWallet(wallet), true)
   assert.equal(isWallet({ at: 1, effectiveBudget: { remainingUSD: '3' } }), false)
