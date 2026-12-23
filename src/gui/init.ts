@@ -281,7 +281,7 @@ export default plugin.defineWindow((ctx) => {
       return
     }
 
-    store.reload()
+    store.reconnect()
     follow(Sessions.Routed()?.id)
   })
 

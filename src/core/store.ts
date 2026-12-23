@@ -182,21 +182,39 @@ export function createBudgetStore(host: StoreHost) {
   let wallet: WalletSnapshot | null = null
   let unavailable = false
   let walletVersion = 0
+  let generation = 0
+  let summaryOrder = 0
+  let availableOrder = 0
 
   const call = (method: BudgetMethod, input: Readonly<Record<string, string>> = {}) =>
     host.call(method, input).catch((error: unknown) => ({ ok: false, error: String(error) }))
 
-  async function fetchSummary(sessionID: string): Promise<SummaryResult | null> {
+  interface SummaryReply {
+    readonly summary: SummaryResult | null
+    readonly order: number
+    readonly current: boolean
+  }
+
+  async function requestSummary(sessionID: string): Promise<SummaryReply> {
+    const order = ++summaryOrder
+    const sentIn = generation
     const output = outputOf(await call('summary', { sessionID }))
     const summary = isSummary(output) ? output : null
 
-    unavailable = summary === null
+    return { summary, order, current: sentIn === generation }
+  }
 
-    if (summary && shouldHydrate(totals.get(sessionID), summary)) {
-      totals.set(sessionID, totalsFromSummary(summary))
+  function commitSummary(sessionID: string, reply: SummaryReply): void {
+    if (reply.order > availableOrder) {
+      availableOrder = reply.order
+      unavailable = reply.summary === null
     }
 
-    return summary
+    if (!reply.summary || !shouldHydrate(totals.get(sessionID), reply.summary)) {
+      return
+    }
+
+    totals.set(sessionID, totalsFromSummary(reply.summary))
   }
 
   function hydrate(sessionID: string): void {
@@ -207,7 +225,12 @@ export function createBudgetStore(host: StoreHost) {
     hydrated.add(sessionID)
 
     host.spawn(async () => {
-      await fetchSummary(sessionID)
+      const reply = await requestSummary(sessionID)
+
+      if (reply.current) {
+        commitSummary(sessionID, reply)
+      }
+
       host.changed()
     })
   }
@@ -236,25 +259,32 @@ export function createBudgetStore(host: StoreHost) {
     host.changed()
 
     host.spawn(async () => {
-      const next = await fetchSummary(sessionID)
-      const current = requests.get(sessionID)
+      const reply = await requestSummary(sessionID)
 
-      if (current?.attempt !== attempt) {
+      if (!reply.current) {
         return
       }
 
-      requests.set(sessionID, settledRequests(current, next))
+      commitSummary(sessionID, reply)
+
+      const current = requests.get(sessionID)
+
+      if (current?.attempt === attempt) {
+        requests.set(sessionID, settledRequests(current, reply.summary))
+      }
+
       host.changed()
     })
   }
 
   function loadWallet(): void {
     const version = ++walletVersion
+    const sentIn = generation
 
     host.spawn(async () => {
       const loaded = walletOf(await call('wallet'))
 
-      if (version !== walletVersion) {
+      if (sentIn !== generation || version !== walletVersion) {
         return
       }
 
@@ -266,10 +296,12 @@ export function createBudgetStore(host: StoreHost) {
 
   async function refreshWallet(): Promise<WalletSnapshot> {
     const version = ++walletVersion
+    const sentIn = generation
     const reply = await call('refresh')
     const refreshed = walletOf(reply)?.wallet ?? null
+    const newest = sentIn === generation && version === walletVersion
 
-    if (!reply.ok && version === walletVersion) {
+    if (!reply.ok && newest) {
       unavailable = true
       host.changed()
     }
@@ -278,7 +310,7 @@ export function createBudgetStore(host: StoreHost) {
       throw new Error(reply.ok ? 'OpenRouter returned no wallet data' : (reply.error ?? 'failed'))
     }
 
-    if (version === walletVersion) {
+    if (newest) {
       wallet = refreshed
       unavailable = false
       host.changed()
@@ -311,6 +343,8 @@ export function createBudgetStore(host: StoreHost) {
       requestsLowerBound: rest.requestsLowerBound ?? false,
       unknownBYOKLowerBound: rest.unknownBYOKLowerBound ?? false,
     })
+    summaryOrder += 1
+    availableOrder = summaryOrder
     unavailable = false
 
     if (requests.has(sessionID)) {
@@ -318,6 +352,11 @@ export function createBudgetStore(host: StoreHost) {
     }
 
     host.changed()
+  }
+
+  function reconnect(): void {
+    generation += 1
+    reload()
   }
 
   return {
@@ -331,7 +370,7 @@ export function createBudgetStore(host: StoreHost) {
     loadRequests,
     loadWallet,
     refreshWallet,
-    reload,
+    reconnect,
     applyUpdated,
   }
 }

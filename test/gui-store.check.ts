@@ -185,6 +185,54 @@ await test('a failed reload keeps the last requests and marks them stale until a
   assert.equal(host.store.requests('s1')?.summary?.entries.length, 2)
 })
 
+await test('a summary sent before a reconnect cannot mark the budget unavailable or replace the list', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  host.store.reconnect()
+  await host.answer(1, summaryOf('s1', ['new']))
+  await host.answer(2, { wallet: null })
+  await host.fail(0)
+
+  assert.equal(host.store.unavailable(), false)
+
+  assert.deepEqual(
+    host.store.requests('s1')?.summary?.entries.map((item) => item.model),
+    ['new'],
+  )
+})
+
+await test('a failed summary sent before a newer one cannot mark the budget unavailable', async () => {
+  const host = fakeHost()
+
+  host.store.hydrate('a')
+  host.store.hydrate('b')
+  await host.answer(1, summaryOf('b', ['b/one']))
+  await host.fail(0)
+
+  assert.equal(host.store.unavailable(), false)
+})
+
+await test('a live update is newer than the summaries already in flight', async () => {
+  const host = fakeHost()
+
+  host.store.hydrate('a')
+
+  host.store.applyUpdated({
+    sessionID: 'z',
+    totalUSD: 0.2,
+    byokUSD: 0,
+    unknownBYOK: 0,
+    lastModel: null,
+    lastCost: 0.19,
+    lastByokCost: null,
+    requests: 1,
+  })
+  await host.fail(0)
+
+  assert.equal(host.store.unavailable(), false)
+})
+
 await test('a late reply for one session never shows under another, nor over a newer reply', async () => {
   const host = fakeHost()
 
