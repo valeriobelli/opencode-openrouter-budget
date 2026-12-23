@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   createBudgetStore,
+  directoryFor,
   isSummary,
   isWallet,
   type BudgetMethod,
@@ -74,6 +75,23 @@ function summaryOf(sessionID: string, models: string[]): SummaryResult {
 }
 
 const wallet: WalletSnapshot = { at: 1, keyLimit: 100, keyLimitRemaining: 50 }
+
+const fakeFolders = {
+  session: (sessionID: string) => (sessionID === 's1' ? { directory: '/sessions/s1' } : null),
+  routed: () => ({ directory: '/routed' }),
+}
+
+await test("a session request goes to that session's folder", () => {
+  assert.equal(directoryFor({ sessionID: 's1' }, fakeFolders), '/sessions/s1')
+})
+
+await test("a request without a session goes to the routed session's folder", () => {
+  assert.equal(directoryFor({}, fakeFolders), '/routed')
+})
+
+await test('a session the app does not know gets no folder rather than the routed one', () => {
+  assert.equal(directoryFor({ sessionID: 's2' }, fakeFolders), undefined)
+})
 
 await test('hydrates a session once from its summary', async () => {
   const host = fakeHost()

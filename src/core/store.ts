@@ -161,6 +161,20 @@ export function requestsView(state: RequestsState | undefined): RequestsView {
   return state?.status === 'failed' ? { kind: 'failed' } : { kind: 'loading' }
 }
 
+export function directoryFor(
+  input: Readonly<Record<string, string>>,
+  folders: {
+    session(sessionID: string): { readonly directory: string } | null
+    routed(): { readonly directory: string } | null
+  },
+): string | undefined {
+  const sessionID = input.sessionID
+
+  return sessionID === undefined
+    ? folders.routed()?.directory
+    : folders.session(sessionID)?.directory
+}
+
 export function createBudgetStore(host: StoreHost) {
   const totals = new Map<string, SessionTotals>()
   const hydrated = new Set<string>()

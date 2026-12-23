@@ -10,7 +10,7 @@ import {
   requestsShown,
 } from '../core/desktop-lines.ts'
 import { entryCost, pillLabel, sessionLine, splitLine } from '../core/session-lines.ts'
-import { createBudgetStore, requestsView } from '../core/store.ts'
+import { createBudgetStore, directoryFor, requestsView } from '../core/store.ts'
 import { ACTIVITY_URL, budgetTone } from '../core/wallet-budget.ts'
 import type { SummaryResult, WalletSnapshot } from '../server/rpc.ts'
 
@@ -76,7 +76,14 @@ export default plugin.defineWindow((ctx) => {
   const changed = ctx.CreateSignal()
 
   const store = createBudgetStore({
-    call: (method, input) => Server.RpcAsync(RPC_ID, method, input, { server: OWN_SERVER }),
+    call: (method, input) =>
+      Server.RpcAsync(RPC_ID, method, input, {
+        server: OWN_SERVER,
+        directory: directoryFor(input, {
+          session: (id) => Sessions.Get(id),
+          routed: () => Sessions.Routed(),
+        }),
+      }),
     changed: () => changed.Fire(),
     spawn: (job) => {
       task.spawn(job)
