@@ -237,7 +237,16 @@ export default plugin.defineWindow((ctx) => {
     id: PANEL_ID,
     title: I18n.T('title'),
     icon: ICON,
-    onFocus: (props) => store.loadRequests(props.sessionId),
+    onFocus: (props) => {
+      if (!onOwnServer(props.sessionId)) {
+        return
+      }
+
+      store.loadRequests(props.sessionId)
+    },
+    onClose: (props) => {
+      store.forget(props.sessionId)
+    },
     render: (view, props) =>
       view.Memo(
         'panel',

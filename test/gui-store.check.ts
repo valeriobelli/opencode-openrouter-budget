@@ -255,6 +255,55 @@ await test('a late reply for one session never shows under another, nor over a n
   )
 })
 
+await test('a reply to a request made before the list was forgotten is ignored on reopen', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  host.store.forget('s1')
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', ['old']))
+
+  assert.equal(host.store.requests('s1')?.status, 'loading')
+  assert.equal(host.store.requests('s1')?.summary, null)
+
+  await host.answer(1, summaryOf('s1', ['new']))
+
+  assert.deepEqual(
+    host.store.requests('s1')?.summary?.entries.map((item) => item.model),
+    ['new'],
+  )
+})
+
+await test('forgetting a session drops its request list', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  await host.answer(0, summaryOf('s1', ['a/one']))
+  host.store.forget('s1')
+
+  assert.equal(host.store.requests('s1'), undefined)
+})
+
+await test('an updated event does not reload a request list that was forgotten', async () => {
+  const host = fakeHost()
+
+  host.store.loadRequests('s1')
+  host.store.forget('s1')
+
+  host.store.applyUpdated({
+    sessionID: 's1',
+    totalUSD: 0.2,
+    byokUSD: 0.1,
+    unknownBYOK: 0,
+    lastModel: 'a/two',
+    lastCost: 0.19,
+    lastByokCost: 0.1,
+    requests: 2,
+  })
+
+  assert.equal(host.calls.length, 1)
+})
+
 await test('refreshing the wallet stores the new wallet', async () => {
   const host = fakeHost()
   const refreshed = host.store.refreshWallet()

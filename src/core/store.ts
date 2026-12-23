@@ -179,6 +179,7 @@ export function createBudgetStore(host: StoreHost) {
   const totals = new Map<string, SessionTotals>()
   const hydrated = new Set<string>()
   const requests = new Map<string, RequestsState>()
+  const attempts = new Map<string, number>()
   let wallet: WalletSnapshot | null = null
   let unavailable = false
   let walletVersion = 0
@@ -251,13 +252,14 @@ export function createBudgetStore(host: StoreHost) {
 
   function loadRequests(sessionID: string): void {
     const previous = requests.get(sessionID)
-    const attempt = (previous?.attempt ?? 0) + 1
-    const summary = previous?.summary ?? null
+    const attempt = (attempts.get(sessionID) ?? 0) + 1
+
+    attempts.set(sessionID, attempt)
 
     requests.set(sessionID, {
       attempt,
-      status: summary ? 'ready' : 'loading',
-      summary,
+      status: previous?.summary ? 'ready' : 'loading',
+      summary: previous?.summary ?? null,
       stale: previous?.stale ?? false,
     })
     host.changed()
@@ -358,6 +360,10 @@ export function createBudgetStore(host: StoreHost) {
     host.changed()
   }
 
+  function forget(sessionID: string): void {
+    requests.delete(sessionID)
+  }
+
   function reconnect(): void {
     generation += 1
     reload()
@@ -375,6 +381,7 @@ export function createBudgetStore(host: StoreHost) {
     loadWallet,
     refreshWallet,
     reconnect,
+    forget,
     applyUpdated,
   }
 }
